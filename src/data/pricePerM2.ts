@@ -1,7 +1,7 @@
 // Approximate average price of second-hand housing (€/m²) by province.
-// SEED VALUES — rough 2024 ballparks, meant to be replaced with the official
-// dataset (Ministerio de Vivienda "precio de la vivienda libre" or Idealista).
-// Used only for an *estimate*: value ≈ surface(m²) × €/m². Edit freely.
+// LAST-RESORT FALLBACK — rough 2024 ballparks. La tasación usa los datos
+// oficiales del MIVAU (src/lib/mivau.ts); esta tabla sólo entra si el
+// ministerio no responde y no hay ninguna tabla en caché.
 
 const NATIONAL_FALLBACK = 1750;
 

@@ -75,7 +75,7 @@ function PropertyForm({
             onChange={(e) => setAutoVal(e.target.checked)}
             className="w-4 h-4 accent-[var(--accent)]"
           />
-          Actualizar el valor a diario con tasación online (Catastro + €/m² de zona)
+          Actualizar el valor a diario con tasación online (Catastro + €/m² del MIVAU)
         </label>
         {autoVal && (
           <div className="mt-3 grid gap-3">
@@ -99,8 +99,12 @@ function PropertyForm({
             <p className="text-xs text-muted">
               Tu referencia catastral está en el recibo del IBI o en{" "}
               <span className="text-[var(--accent)]">sedecatastro.gob.es</span>. El valor
-              es una estimación (m² del Catastro × €/m² de la provincia), no una tasación
-              oficial.
+              es una estimación: m² del Catastro × valor tasado medio del Ministerio de
+              Vivienda (MIVAU) para tu municipio y antigüedad, o para tu provincia si el
+              municipio tiene menos de 25.000 habitantes. Esa media es la de toda la zona;
+              para afinarla, añade desde la tarjeta referencias propias (tasación, valor de
+              referencia del Catastro, Notariado, valoradores online): se actualizan con la
+              tendencia del MIVAU y se promedian. No es una tasación oficial.
             </p>
           </div>
         )}

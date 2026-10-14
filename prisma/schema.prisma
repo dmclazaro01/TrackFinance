@@ -32,6 +32,7 @@ model User {
   cashAccounts      CashAccount[]
   debts             Debt[]
   insurances        Insurance[]
+  portfolioSnapshots PortfolioSnapshot[]
   salaryAllocations SalaryAllocation[]
   transactions      Transaction[]
 
@@ -127,8 +128,11 @@ model Property {
   autoValuation Boolean   @default(false)
   appraisedValue Float? // last computed estimate
   appraisedAt    DateTime?
+  appraisalSource String? // cómo se calculó appraisedValue (texto legible)
+  appraisalDetail Json? // desglose: componentes de la media ponderada
 
   valuations PropertyValuation[]
+  references PropertyReference[]
 
   // Mortgage
   hasMortgage       Boolean @default(false)
@@ -152,6 +156,56 @@ model PropertyValuation {
   date  DateTime @default(now())
 
   @@index([propertyId, date])
+}
+
+/// Foto diaria del valor REAL del patrimonio (una por usuario y día). Es el
+/// historial auténtico: recoge compras, ventas, DCA y tasaciones tal como
+/// ocurrieron, a diferencia de la gráfica de rendimiento (posiciones actuales
+/// proyectadas hacia atrás con precios históricos).
+model PortfolioSnapshot {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  day            String // YYYY-MM-DD (calendario local)
+  currency       String // moneda base en la que están los importes
+  netWorth       Float
+  investments    Float // valor de mercado
+  investmentCost Float // coste (precio medio × participaciones, incl. DCA)
+  cash           Float
+  realEstate     Float
+  liabilities    Float
+
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, day])
+}
+
+/// Valoración de referencia introducida por el usuario (tasación, valor de
+/// referencia del Catastro, Notariado, valoradores online…). Se indexa con la
+/// tendencia del MIVAU y entra en la media ponderada de la tasación online.
+model PropertyReference {
+  id         String   @id @default(cuid())
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  kind       ValuationRefKind
+  label      String? // "Tasación hipotecaria", "Idealista", "Unicaja"…
+  value      Float // valor total en € (si se introdujo en €/m², ya convertido)
+  pricePerM2 Float? // €/m² tal como se introdujo, si fue así
+  date       DateTime // fecha de la valoración
+
+  createdAt DateTime @default(now())
+
+  @@index([propertyId])
+}
+
+enum ValuationRefKind {
+  TASACION // tasación profesional (hipotecaria / homologada)
+  CATASTRO_VR // valor de referencia del Catastro (lleva un factor 0,9)
+  NOTARIADO // €/m² de compraventas reales (Portal Estadístico del Notariado)
+  ONLINE // valorador online (Idealista, Unicaja, Fotocasa…)
+  OTRO
 }
 
 enum HoldingType {
@@ -182,6 +236,9 @@ model Holding {
   // that accrues automatically from `dcaStartDate` onward.
   dcaAmount    Float     @default(0)
   dcaStartDate DateTime?
+  // Pausas temporales del DCA: [{ from, to }] (to = null → pausa vigente).
+  // Se conservan las pasadas para que lo ya aportado no cambie.
+  dcaPauses    Json?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

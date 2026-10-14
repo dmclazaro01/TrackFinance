@@ -12,6 +12,7 @@ const DELETE_CONFIRM_LABEL: Record<string, string> = {
   debt: "esta deuda",
   insurance: "este seguro",
   transaction: "este movimiento",
+  propertyReference: "esta referencia de valoración (la tasación se recalculará)",
 };
 
 export function DeleteButton({ id, kind }: { id: string; kind: string }) {

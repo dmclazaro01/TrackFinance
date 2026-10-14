@@ -12,6 +12,7 @@ export type CatastroData = {
   municipality: string;
   use: string | null; // luso: "Vivienda", "Oficinas", …
   address: string; // ldt (full descriptive address)
+  builtYear: number | null; // ant: año de construcción (elige la franja de antigüedad del MIVAU)
 };
 
 /** Normalize a cadastral reference: strip spaces, upper-case. */
@@ -58,9 +59,11 @@ export async function getCatastroData(refCatRaw: string): Promise<CatastroData |
     const municipality = String(dt?.nm ?? "").trim();
     const use = debi?.luso ? String(debi.luso) : null;
     const address = bi.ldt ? String(bi.ldt) : `${province}`;
+    const ant = parseInt(String(debi?.ant ?? ""), 10);
+    const builtYear = ant > 1000 && ant <= new Date().getFullYear() ? ant : null;
 
     if (surfaceM2 <= 0 || !province) return null;
-    return { refCat, surfaceM2, province, municipality, use, address };
+    return { refCat, surfaceM2, province, municipality, use, address, builtYear };
   } catch {
     return null;
   }

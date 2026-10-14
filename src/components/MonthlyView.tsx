@@ -10,7 +10,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import { fmtCurrency, monthKey, type TransactionInput } from "@/lib/calc";
+import { fmtCurrency, monthKey, SALE_KIND, type TransactionInput } from "@/lib/calc";
 import { useThemeColors } from "@/components/dashboard/theme";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
 
@@ -77,6 +77,7 @@ export function MonthlyView({
       let invested = 0;
       for (const t of txs) {
         const kind = kindOf(t);
+        if (kind === SALE_KIND) continue; // venta: conversión activo→efectivo, no es flujo
         if (kind === "Ingresos") income += t.amount;
         else if (kind === "Inversiones") invested += t.amount;
         else expense += t.amount;
@@ -154,7 +155,7 @@ export function MonthlyView({
     const m: Record<string, number> = {};
     for (const t of monthTxs) {
       const kind = kindOf(t);
-      if (kind === "Ingresos" || kind === "Inversiones") continue;
+      if (kind === "Ingresos" || kind === "Inversiones" || kind === SALE_KIND) continue;
       const cat = t.category ?? "Sin categoría";
       m[cat] = (m[cat] ?? 0) + t.amount;
     }
@@ -342,7 +343,8 @@ export function MonthlyView({
             </thead>
             <tbody>
               {monthTxs.map((t) => {
-                const isIncome = kindOf(t) === "Ingresos";
+                // Ingresos y ventas entran (+); el resto sale (−).
+                const isIncome = t.type === "INCOME";
                 return (
                   <tr key={t.id} className="border-b border-[var(--border)]/50">
                     <td className="py-2 px-3 text-muted whitespace-nowrap">

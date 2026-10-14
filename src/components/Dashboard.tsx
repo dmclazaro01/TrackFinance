@@ -43,6 +43,7 @@ const PortfolioHistoryChart = dynamic(
 import {
   AddHoldingButton,
   TransferHoldingButton,
+  SellHoldingButton,
   EditHoldingButton,
   AddPropertyButton,
   EditPropertyButton,
@@ -55,7 +56,10 @@ import {
   AddTransactionButton,
   EditTransactionButton,
   EditProfileButton,
+  PropertyReferencesButton,
 } from "@/components/Manage";
+import { AppraisalBreakdown } from "@/components/dashboard/AppraisalBreakdown";
+import { DcaBadge } from "@/components/dashboard/DcaBadge";
 
 export default function Dashboard({
   initial,
@@ -285,6 +289,7 @@ export default function Dashboard({
               </p>
             </div>
             <div className="flex items-center gap-2">
+              <SellHoldingButton holdings={holdings} accounts={cash} />
               <TransferHoldingButton holdings={holdings} accounts={cash} />
               <AddHoldingButton />
             </div>
@@ -325,16 +330,7 @@ export default function Dashboard({
                       <DeleteButton id={h.id} kind="holding" />
                     </div>
                   </div>
-                  {h.dcaAmount > 0 && (
-                    <div className="text-xs mt-2 inline-flex flex-wrap items-center gap-1.5">
-                      <span className="text-[var(--accent)] border border-[var(--border)] rounded-full px-2 py-0.5">
-                        DCA {fmtCurrency(h.dcaAmount, h.currency)}/mes
-                      </span>
-                      <span className="text-muted">
-                        aportado {c(h.dcaInvested)} · {h.dcaContributions} aport.
-                      </span>
-                    </div>
-                  )}
+                  {h.dcaAmount > 0 && <DcaBadge h={h} c={c} className="mt-2" />}
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 mt-3 text-sm">
                     <div className="flex justify-between col-span-2">
                       <dt className="text-muted">Valor</dt>
@@ -397,16 +393,7 @@ export default function Dashboard({
                             <span className="text-[var(--negative)]"> · sin cotización</span>
                           )}
                         </div>
-                        {h.dcaAmount > 0 && (
-                          <div className="text-xs mt-1 inline-flex flex-wrap items-center gap-1.5">
-                            <span className="text-[var(--accent)] border border-[var(--border)] rounded-full px-2 py-0.5">
-                              DCA {fmtCurrency(h.dcaAmount, h.currency)}/mes
-                            </span>
-                            <span className="text-muted">
-                              aportado {c(h.dcaInvested)} · {h.dcaContributions} aport.
-                            </span>
-                          </div>
-                        )}
+                        {h.dcaAmount > 0 && <DcaBadge h={h} c={c} className="mt-1" />}
                       </td>
                       <td className="py-3 px-3 text-right tabular-nums">{h.quantity}</td>
                       <td className="py-3 px-3 text-right tabular-nums">
@@ -490,7 +477,15 @@ export default function Dashboard({
                             <RefreshIcon size={14} />
                           </button>
                         </form>
+                        <PropertyReferencesButton property={p} base={base} />
                       </div>
+                    )}
+                    {appraised && (
+                      <AppraisalBreakdown
+                        source={p.appraisalSource}
+                        detail={p.appraisalDetail}
+                        base={base}
+                      />
                     )}
                     <div className="mt-3 space-y-1 text-sm">
                       {p.purchaseValue > 0 && (

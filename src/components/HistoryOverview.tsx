@@ -2,6 +2,7 @@ import {
   fmtCurrency,
   isInvestmentKind,
   monthKey,
+  SALE_KIND,
   type TransactionInput,
 } from "@/lib/calc";
 
@@ -38,6 +39,8 @@ export function HistoryOverview({
     if (t.date < minDate) minDate = t.date;
     if (t.date > maxDate) maxDate = t.date;
     monthSet.add(monthKey(t.date));
+    // Las ventas no son ingreso ni gasto: se excluyen de los totales del histórico.
+    if (t.kind === SALE_KIND) continue;
     if (t.type === "INCOME") totalIncome += t.amount;
     else if (isInvestmentKind(t.kind)) totalInvested += t.amount;
     else totalExpenses += t.amount;

@@ -13,7 +13,7 @@ import {
   toPropertyInput,
   toTransactionInput,
 } from "@/lib/inputs";
-import { recurringByMonth, dcaByMonth } from "@/lib/calc";
+import { recurringByMonth, dcaByMonth, toDcaPauses } from "@/lib/calc";
 import { buildFxTable } from "@/lib/finance";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +32,7 @@ export default async function MovimientosPage() {
       prisma.property.findMany({ where: { userId } }),
       prisma.holding.findMany({
         where: { userId, dcaAmount: { gt: 0 } },
-        select: { dcaAmount: true, dcaStartDate: true, currency: true },
+        select: { dcaAmount: true, dcaStartDate: true, currency: true, dcaPauses: true },
       }),
     ]);
 
@@ -52,6 +52,7 @@ export default async function MovimientosPage() {
   const dcaPlans = holdingRows.map((h) => ({
     dcaAmount: h.dcaAmount,
     dcaStartDate: h.dcaStartDate ? h.dcaStartDate.toISOString() : null,
+    dcaPauses: toDcaPauses(h.dcaPauses),
     currency: h.currency,
   }));
   const fx = await buildFxTable(

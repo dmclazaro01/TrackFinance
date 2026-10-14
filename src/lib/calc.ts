@@ -1,4 +1,5 @@
 import type { Quote } from "./finance";
+import type { AppraisalDetail, RefKind } from "./valuationBlend";
 
 // ── Input shapes (mirror Prisma models, but plain & serializable) ──
 
@@ -13,7 +14,29 @@ export type HoldingInput = {
   avgBuyPrice: number;
   dcaAmount: number;
   dcaStartDate: string | null;
+  /** Periodos en los que el DCA estuvo/está en pausa (ver `DcaPause`). */
+  dcaPauses: DcaPause[];
 };
+
+/** Pausa temporal de un DCA: se omiten las aportaciones con fecha en
+ *  [from, to). `to = null` → pausa abierta (vigente hasta que se reactive).
+ *  Las pausas pasadas se conservan para que lo ya aportado no cambie. */
+export type DcaPause = { from: string; to: string | null };
+
+/** Lee el JSON guardado en BD (`Holding.dcaPauses`), descartando entradas mal formadas. */
+export function toDcaPauses(v: unknown): DcaPause[] {
+  if (!Array.isArray(v)) return [];
+  const ok = (x: unknown) => typeof x === "string" && !Number.isNaN(new Date(x).getTime());
+  return v.flatMap((p) => {
+    const o = p as { from?: unknown; to?: unknown };
+    if (!o || !ok(o.from) || !(o.to == null || ok(o.to))) return [];
+    return [{ from: o.from as string, to: (o.to as string | null | undefined) ?? null }];
+  });
+}
+
+export function activeDcaPause(pauses: DcaPause[] | null | undefined): DcaPause | null {
+  return (pauses ?? []).find((p) => p.to == null) ?? null;
+}
 
 /** A holding whose DCA plan has already been resolved server-side. */
 export type HoldingWithDca = HoldingInput & {
@@ -44,6 +67,18 @@ export type PropertyInput = {
   autoValuation: boolean;
   appraisedValue: number | null;
   appraisedAt: string | null;
+  appraisalSource: string | null; // cómo se calculó appraisedValue
+  appraisalDetail: AppraisalDetail | null; // desglose de la media ponderada
+  references: PropertyReferenceInput[];
+};
+
+export type PropertyReferenceInput = {
+  id: string;
+  kind: RefKind;
+  label: string | null;
+  value: number;
+  pricePerM2: number | null;
+  date: string;
 };
 
 /** Effective value: the online appraisal when enabled, else the manual value. */
@@ -68,6 +103,14 @@ export const TX_KINDS = [
   "Gastos variables",
   "Inversiones",
 ] as const;
+
+/** Movimiento de tipo venta de una inversión: entra dinero en una cuenta
+ *  (type INCOME → suma al saldo de la cuenta), pero NO es ingreso recurrente ni
+ *  gasto: es una conversión activo→efectivo. Por eso se excluye de las métricas
+ *  de flujo mensual (ingresos/gastos/inversiones/neto) aunque sí aparezca en el
+ *  listado de movimientos y mueva el saldo de la cuenta. Kind reservado: lo crea
+ *  la acción `sellHolding`, no el alta manual (no está en TX_KINDS). */
+export const SALE_KIND = "Venta";
 
 /** Aportación a inversiones (fondos, ETFs, etc.) — no es un gasto.
  *  Cualquier fila de gasto (`type === "EXPENSE"`) que NO sea una inversión
@@ -217,8 +260,7 @@ export function recurringByMonth(args: {
   return out;
 }
 
-/** Fin de semana -> siguiente día hábil. Réplica local de la de finance.ts:
- *  calc.ts es compartido cliente/servidor y no puede importar server-only. */
+/** Fin de semana -> siguiente día hábil (fechas de aportación DCA). */
 function dcaBusinessDay(date: Date): Date {
   const d = new Date(date);
   const day = d.getDay(); // 0 = dom, 6 = sáb
@@ -243,21 +285,61 @@ const DCA_MID_MONTH_HI = 20;
  * mes por el desfase con UTC). Compartido por `dcaByMonth` (vista mensual) y
  * `computeDca` (valoración) -> las cifras cuadran.
  */
-export function dcaContributionDates(startISO: string, now = new Date()): Date[] {
-  const s = new Date(startISO);
-  if (Number.isNaN(s.getTime())) return [];
-  const startDay = s.getDate(); // día local elegido por el usuario
-  const midMonth = startDay >= DCA_MID_MONTH_LO && startDay <= DCA_MID_MONTH_HI;
-  const day = midMonth ? startDay : 1; // día de aportación dentro de cada mes
+export function dcaContributionDates(
+  startISO: string,
+  now = new Date(),
+  pauses: DcaPause[] = [],
+): Date[] {
+  const first = dcaFirstDate(startISO);
+  if (!first) return [];
   const out: Date[] = [];
-  const cursor = new Date(s.getFullYear(), s.getMonth(), day, 12, 0, 0);
+  const cursor = new Date(first);
   while (true) {
     const d = dcaBusinessDay(cursor);
     if (d > now) break; // aún no ha llegado ese día este mes
-    out.push(d);
+    if (!inDcaPause(d, pauses)) out.push(d);
     cursor.setMonth(cursor.getMonth() + 1);
   }
   return out;
+}
+
+/** Primera fecha teórica del plan (antes de mover a día hábil). */
+function dcaFirstDate(startISO: string): Date | null {
+  const s = new Date(startISO);
+  if (Number.isNaN(s.getTime())) return null;
+  const startDay = s.getDate(); // día local elegido por el usuario
+  const midMonth = startDay >= DCA_MID_MONTH_LO && startDay <= DCA_MID_MONTH_HI;
+  const day = midMonth ? startDay : 1; // día de aportación dentro de cada mes
+  return new Date(s.getFullYear(), s.getMonth(), day, 12, 0, 0);
+}
+
+function inDcaPause(d: Date, pauses: DcaPause[]): boolean {
+  return pauses.some(
+    (p) => d >= new Date(p.from) && (p.to == null || d < new Date(p.to)),
+  );
+}
+
+/** Próxima aportación posterior a `now` (misma cadencia que
+ *  `dcaContributionDates`), o null si una pausa abierta la cubre. */
+export function dcaNextDate(
+  startISO: string,
+  now = new Date(),
+  pauses: DcaPause[] = [],
+): Date | null {
+  const first = dcaFirstDate(startISO);
+  if (!first) return null;
+  const cursor = new Date(first);
+  for (let i = 0; i < 1200; i++) {
+    const d = dcaBusinessDay(cursor);
+    if (d > now) {
+      if (!inDcaPause(d, pauses)) return d;
+      // Una pausa cerrada nunca cubre el futuro (se cierra con to = ahora):
+      // si la cubre una abierta, no hay fecha hasta que se reactive.
+      if (pauses.some((p) => p.to == null && d >= new Date(p.from))) return null;
+    }
+    cursor.setMonth(cursor.getMonth() + 1);
+  }
+  return null;
 }
 
 /** Un plan DCA visto sólo para agrupar aportaciones (sin precios). */
@@ -265,6 +347,7 @@ export type DcaPlan = {
   dcaAmount: number;
   dcaStartDate: string | null;
   currency: string;
+  dcaPauses?: DcaPause[];
 };
 
 /**
@@ -282,7 +365,7 @@ export function dcaByMonth(
   for (const p of plans) {
     if (!(p.dcaAmount > 0) || !p.dcaStartDate) continue;
     const amt = conv(p.dcaAmount, p.currency, fx);
-    for (const d of dcaContributionDates(p.dcaStartDate, now)) {
+    for (const d of dcaContributionDates(p.dcaStartDate, now, p.dcaPauses ?? [])) {
       const k = monthKey(d.toISOString());
       out.set(k, (out.get(k) ?? 0) + amt);
     }
@@ -303,6 +386,9 @@ export type TransactionInput = {
   description: string | null;
   accountId: string | null;
   cashback: number;
+  /** Cuándo se registró (ISO). Decide si un movimiento del mismo día en que se
+   *  fijó el saldo de la cuenta ya va incluido en esa cifra. */
+  createdAt?: string;
 };
 
 /** Whole months elapsed since an ISO date. */
@@ -328,13 +414,25 @@ export function accountTxDelta(
   insurances: InsuranceInput[] = [],
   properties: PropertyInput[] = [],
   debts: DebtInput[] = [],
+  now: Date = new Date(),
 ): number {
-  const anchor = new Date(account.updatedAt);
-  anchor.setHours(0, 0, 0, 0);
+  // El saldo introducido es el que el usuario ve en su banco en ese momento.
+  //  · Movimientos de días anteriores al ancla: ya incluidos → no cuentan.
+  //  · Movimientos del MISMO día: sólo cuentan si se registraron DESPUÉS de fijar
+  //    el saldo (lo ya apuntado —o la nómina creada de madrugada— va incluido en
+  //    la cifra que escribió el usuario; si no, se sumaría dos veces).
+  //  · Movimientos de días posteriores: siempre cuentan.
+  const setAt = new Date(account.updatedAt).getTime();
+  const dayStart = new Date(account.updatedAt);
+  dayStart.setHours(0, 0, 0, 0);
+  const nextDay = new Date(dayStart);
+  nextDay.setDate(nextDay.getDate() + 1);
   let delta = 0;
   for (const t of transactions) {
     if (t.accountId !== account.id) continue;
-    if (new Date(t.date) < anchor) continue;
+    const d = new Date(t.date);
+    if (d < dayStart) continue;
+    if (d < nextDay && t.createdAt && new Date(t.createdAt).getTime() <= setAt) continue;
     delta += (t.type === "INCOME" ? t.amount : -t.amount) + (t.cashback || 0);
   }
 
@@ -345,7 +443,7 @@ export function accountTxDelta(
   // día o después, el cargo de ese mes ya va incluido y no se vuelve a restar.
   const anchorDay = localDateKey(account.updatedAt); // YYYY-MM-DD local
   const anchorMonth = anchorDay.slice(0, 7);
-  const nowMonth = monthKey(new Date().toISOString());
+  const nowMonth = monthKey(now.toISOString());
   for (const m of monthsInRange(anchorMonth, nowMonth)) {
     const dueDay = `${m}-01`;
     if (dueDay <= anchorDay) continue;
@@ -655,6 +753,59 @@ export function computeTransfer(input: TransferComputeInput): TransferComputeRes
   };
 }
 
+// ── Venta de una posición ────────────────────────────────
+
+export type SaleComputeInput = {
+  mode: "eur" | "units";
+  amount: number;
+  price: number; // precio de venta por unidad (en la divisa del fondo)
+  quantity: number; // participaciones manuales disponibles (base)
+  avgBuyPrice: number; // precio medio de compra (divisa del fondo)
+  commission: number; // comisión de venta (divisa del fondo)
+};
+
+export type SaleComputeResult =
+  | {
+      ok: true;
+      unitsOut: number; // participaciones vendidas
+      gross: number; // unitsOut × precio
+      net: number; // gross − comisión (lo que entra en efectivo)
+      realizedPL: number; // net − unitsOut × precio medio (ganancia/pérdida realizada)
+      remainingQty: number; // participaciones manuales que quedan
+    }
+  | { ok: false; error: string };
+
+/**
+ * Matemática pura de una venta (parcial o total). Solo toca participaciones
+ * MANUALES (`quantity`); el DCA acumulado se calcula aparte y no se vende aquí.
+ * `net` = importe que entra en efectivo; `realizedPL` = ganancia/pérdida
+ * realizada frente al coste medio, ya descontada la comisión.
+ */
+export function computeSale(input: SaleComputeInput): SaleComputeResult {
+  const { mode, amount, price, quantity, avgBuyPrice, commission } = input;
+
+  if (!(amount > 0)) return { ok: false, error: "La cantidad debe ser mayor que 0." };
+  if (!(price > 0)) return { ok: false, error: "El precio de venta debe ser mayor que 0." };
+  if (!(quantity > 0)) {
+    return { ok: false, error: "No hay participaciones manuales para vender." };
+  }
+  if (commission < 0) return { ok: false, error: "La comisión no puede ser negativa." };
+
+  const raw = mode === "eur" ? amount / price : amount;
+  if (!(raw > 0)) return { ok: false, error: "La cantidad resultante es 0." };
+  if (raw > quantity + 1e-9) {
+    return { ok: false, error: "No hay suficientes participaciones manuales." };
+  }
+
+  const unitsOut = Math.min(raw, quantity); // clamp: evita restos negativos por redondeo
+  const gross = unitsOut * price;
+  const net = gross - commission;
+  const realizedPL = net - unitsOut * avgBuyPrice;
+  const remainingQty = Math.max(0, quantity - unitsOut);
+
+  return { ok: true, unitsOut, gross, net, realizedPL, remainingQty };
+}
+
 function conv(amount: number, currency: string, fx: Record<string, number>): number {
   const rate = fx[currency.toUpperCase()] ?? 1;
   return amount * rate;
@@ -795,6 +946,9 @@ export function summarize(args: {
   for (const t of transactions) {
     const d = new Date(t.date);
     if (d.getFullYear() !== now.getFullYear() || d.getMonth() !== now.getMonth()) continue;
+    // Las ventas son conversión activo→efectivo: ya suman al saldo de la cuenta
+    // (vía accountTxDelta), pero no cuentan como ingreso/gasto del mes.
+    if (t.kind === SALE_KIND) continue;
     if (t.type === "INCOME") txIncome += conv(t.amount, t.currency, fx);
     else if (isInvestmentKind(t.kind)) txInvestments += conv(t.amount, t.currency, fx);
     else txExpenses += conv(t.amount, t.currency, fx);

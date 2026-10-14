@@ -5,7 +5,9 @@
 
 export { AddHoldingButton, EditHoldingButton } from "./manage/HoldingForm";
 export { TransferHoldingButton } from "./manage/TransferForm";
+export { SellHoldingButton } from "./manage/SellForm";
 export { AddPropertyButton, EditPropertyButton } from "./manage/PropertyForm";
+export { PropertyReferencesButton } from "./manage/ReferencesForm";
 export { AddCashButton, EditCashButton } from "./manage/CashForm";
 export { AddDebtButton, EditDebtButton } from "./manage/DebtForm";
 export { AddInsuranceButton, EditInsuranceButton } from "./manage/InsuranceForm";

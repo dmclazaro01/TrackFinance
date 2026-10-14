@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { computeAppraisal } from "@/lib/valuation";
+import { loadPortfolio } from "@/lib/portfolio";
+import { recordSnapshot } from "@/lib/snapshots";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,14 +27,24 @@ export async function GET(req: Request) {
 
   const properties = await prisma.property.findMany({
     where: { autoValuation: true, cadastralRef: { not: null } },
-    select: { id: true, cadastralRef: true },
+    select: { id: true, cadastralRef: true, references: true },
   });
 
   let updated = 0;
+  const sources: { id: string; value: number; source: string }[] = [];
   for (const p of properties) {
     if (!p.cadastralRef) continue;
-    const appraisal = await computeAppraisal(p.cadastralRef);
+    const appraisal = await computeAppraisal(
+      p.cadastralRef,
+      p.references.map((r) => ({
+        kind: r.kind,
+        label: r.label,
+        value: r.value,
+        date: r.date.toISOString(),
+      })),
+    );
     if (!appraisal) continue;
+    sources.push({ id: p.id, value: appraisal.value, source: appraisal.source });
     await prisma.property.update({
       where: { id: p.id },
       data: {
@@ -40,6 +52,8 @@ export async function GET(req: Request) {
         province: appraisal.province,
         appraisedValue: appraisal.value,
         appraisedAt: new Date(),
+        appraisalSource: appraisal.source,
+        appraisalDetail: appraisal.detail,
       },
     });
     // Histórico: sólo un punto nuevo si el valor ha cambiado — la tabla no
@@ -57,5 +71,18 @@ export async function GET(req: Request) {
     updated += 1;
   }
 
-  return NextResponse.json({ ok: true, scanned: properties.length, updated });
+  // Foto diaria del patrimonio de cada usuario, aunque ese día no abra el panel.
+  let snapshots = 0;
+  const users = await prisma.user.findMany({ select: { id: true } });
+  for (const u of users) {
+    try {
+      const pf = await loadPortfolio(u.id);
+      await recordSnapshot(u.id, pf.summary, { stale: pf.stalePrices.length > 0, force: true });
+      snapshots += 1;
+    } catch (e) {
+      console.warn(`[cron] foto del patrimonio fallida para ${u.id}:`, e);
+    }
+  }
+
+  return NextResponse.json({ ok: true, scanned: properties.length, updated, sources, snapshots });
 }

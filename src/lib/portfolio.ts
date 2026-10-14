@@ -23,6 +23,7 @@ import {
   type ProfileInput,
   type SalaryAllocationInput,
   type TransactionInput,
+  toDcaPauses,
 } from "@/lib/calc";
 
 export type PortfolioSnapshot = {
@@ -68,7 +69,11 @@ export async function loadPortfolio(userId: string): Promise<PortfolioSnapshot> 
   const [profileRow, properties, holdingRows, cash, debts, insuranceRows, salaryAllocationRows] =
     await Promise.all([
       prisma.profile.findUnique({ where: { userId } }),
-      prisma.property.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
+      prisma.property.findMany({
+        where: { userId },
+        orderBy: { createdAt: "asc" },
+        include: { references: { orderBy: { date: "desc" } } },
+      }),
       prisma.holding.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
       prisma.cashAccount.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
       prisma.debt.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
@@ -120,9 +125,10 @@ export async function loadPortfolio(userId: string): Promise<PortfolioSnapshot> 
   const withDca: HoldingWithDca[] = await Promise.all(
     holdingRows.map(async (h) => {
       const fallbackPrice = quotes[h.symbol.toUpperCase()]?.price ?? null;
+      const dcaPauses = toDcaPauses(h.dcaPauses);
       const dca =
         h.dcaAmount > 0 && h.dcaStartDate
-          ? await computeDca(h.symbol, h.dcaStartDate, h.dcaAmount, fallbackPrice)
+          ? await computeDca(h.symbol, h.dcaStartDate, h.dcaAmount, fallbackPrice, dcaPauses)
           : { units: 0, cost: 0, contributions: 0, nextDate: h.dcaStartDate?.toISOString() ?? null };
 
       const effectiveQuantity = h.quantity + dca.units;
@@ -141,6 +147,7 @@ export async function loadPortfolio(userId: string): Promise<PortfolioSnapshot> 
         avgBuyPrice: h.avgBuyPrice,
         dcaAmount: h.dcaAmount,
         dcaStartDate: h.dcaStartDate ? h.dcaStartDate.toISOString() : null,
+        dcaPauses,
         effectiveQuantity,
         effectiveAvgBuyPrice,
         dcaInvested: dca.cost,

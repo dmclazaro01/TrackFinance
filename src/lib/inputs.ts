@@ -5,9 +5,11 @@ import type {
   Insurance,
   Profile,
   Property,
+  PropertyReference,
   SalaryAllocation,
   Transaction,
 } from "@/generated/prisma/client";
+import type { AppraisalDetail } from "@/lib/valuationBlend";
 import type {
   CashInput,
   DebtInput,
@@ -32,7 +34,17 @@ export function toProfileInput(p: Profile): ProfileInput {
   };
 }
 
-export function toPropertyInput(p: Property): PropertyInput {
+/** `appraisalDetail` es JSON escrito sólo por `applyAppraisal`/cron con la forma
+ *  de `AppraisalDetail`; se descarta si no la tiene (datos antiguos o manuales). */
+function toAppraisalDetail(v: Property["appraisalDetail"]): AppraisalDetail | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  return Array.isArray(o.components) ? (o as unknown as AppraisalDetail) : null;
+}
+
+export function toPropertyInput(
+  p: Property & { references?: PropertyReference[] },
+): PropertyInput {
   return {
     id: p.id,
     name: p.name,
@@ -52,6 +64,16 @@ export function toPropertyInput(p: Property): PropertyInput {
     autoValuation: p.autoValuation,
     appraisedValue: p.appraisedValue,
     appraisedAt: p.appraisedAt ? p.appraisedAt.toISOString() : null,
+    appraisalSource: p.appraisalSource,
+    appraisalDetail: toAppraisalDetail(p.appraisalDetail),
+    references: (p.references ?? []).map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      label: r.label,
+      value: r.value,
+      pricePerM2: r.pricePerM2,
+      date: r.date.toISOString(),
+    })),
   };
 }
 
@@ -107,6 +129,7 @@ export function toTransactionInput(t: Transaction): TransactionInput {
     description: t.description,
     accountId: t.accountId,
     cashback: t.cashback,
+    createdAt: t.createdAt.toISOString(),
   };
 }
 

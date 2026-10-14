@@ -1,6 +1,6 @@
 import "server-only";
 import YahooFinance from "yahoo-finance2";
-import { dcaContributionDates } from "@/lib/calc";
+import { dcaContributionDates, dcaNextDate, type DcaPause } from "@/lib/calc";
 
 // v4 requires instantiating the client class. Suppress the one-time survey notice.
 const yahooFinance = new YahooFinance({
@@ -131,15 +131,6 @@ const EMPTY_DCA: DcaResult = {
   nextDate: null,
 };
 
-/** Move a date that lands on a weekend to the next business day. */
-function toBusinessDay(date: Date): Date {
-  const d = new Date(date);
-  const day = d.getDay(); // 0 = Sun, 6 = Sat
-  if (day === 6) d.setDate(d.getDate() + 2);
-  else if (day === 0) d.setDate(d.getDate() + 1);
-  return d;
-}
-
 export type DailyRow = { t: number; close: number };
 const dailyCache = new Map<string, { rows: DailyRow[]; at: number }>();
 const DAILY_TTL_MS = 6 * 60 * 60 * 1000;
@@ -190,6 +181,7 @@ export async function computeDca(
   start: Date,
   monthlyAmount: number,
   fallbackPrice: number | null,
+  pauses: DcaPause[] = [],
 ): Promise<DcaResult> {
   if (!monthlyAmount || monthlyAmount <= 0 || !start || Number.isNaN(start.getTime())) {
     return { ...EMPTY_DCA };
@@ -197,15 +189,10 @@ export async function computeDca(
   const now = new Date();
   // Modelo "suscripción mensual" (compartido con la vista mensual): una
   // aportación por mes natural desde el mes de inicio -> las cifras cuadran.
-  const dates = dcaContributionDates(start.toISOString(), now);
-  // Próxima aportación: 1º (hábil) del mes siguiente al último (o del mes de
-  // inicio si el plan aún no ha arrancado).
-  const lastMonth = dates.length
-    ? dates[dates.length - 1]
-    : new Date(start.getFullYear(), start.getMonth(), 1, 12, 0, 0);
-  const nextDate = toBusinessDay(
-    new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 1, 12, 0, 0),
-  ).toISOString();
+  // Las aportaciones dentro de una pausa se omiten; la próxima fecha respeta la
+  // cadencia del plan (día 1 o su día de mediados de mes) y es null si está pausado.
+  const dates = dcaContributionDates(start.toISOString(), now, pauses);
+  const nextDate = dcaNextDate(start.toISOString(), now, pauses)?.toISOString() ?? null;
   if (dates.length === 0) return { ...EMPTY_DCA, nextDate };
 
   const rows = await getDailyCloses(symbol, dates[0]);

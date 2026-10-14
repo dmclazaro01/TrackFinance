@@ -6,6 +6,7 @@ import {
   loanStatus,
   recurringDueForMonth,
   cashEffective,
+  computeSale,
   completedMonths,
   type CashInput,
   type InsuranceInput,
@@ -254,5 +255,61 @@ describe("cashEffective", () => {
     // 0 meses completos → sin interés acumulado aún, pero sí generación futura
     assert.equal(eff.accrued, 0);
     assert.ok(Math.abs(eff.monthlyGeneration - 10) < 1e-9, `esperado 10, obtenido ${eff.monthlyGeneration}`);
+  });
+});
+
+describe("computeSale (venta parcial/total)", () => {
+  const base = {
+    price: 12,
+    quantity: 10,
+    avgBuyPrice: 10,
+    commission: 0,
+  } as const;
+
+  it("venta parcial por participaciones: neto y P/L realizados", () => {
+    const r = computeSale({ ...base, mode: "units", amount: 4 });
+    assert.ok(r.ok);
+    if (!r.ok) return;
+    assert.equal(r.unitsOut, 4);
+    assert.equal(r.gross, 48); // 4 × 12
+    assert.equal(r.net, 48);
+    assert.equal(r.realizedPL, 8); // 48 − 4×10
+    assert.equal(r.remainingQty, 6);
+  });
+
+  it("modo importe (€): convierte a participaciones con el precio de venta", () => {
+    const r = computeSale({ ...base, mode: "eur", amount: 60 });
+    assert.ok(r.ok);
+    if (!r.ok) return;
+    assert.equal(r.unitsOut, 5); // 60 / 12
+    assert.equal(r.remainingQty, 5);
+  });
+
+  it("la comisión reduce el neto y el P/L realizado", () => {
+    const r = computeSale({ ...base, mode: "units", amount: 10, commission: 5 });
+    assert.ok(r.ok);
+    if (!r.ok) return;
+    assert.equal(r.gross, 120);
+    assert.equal(r.net, 115); // 120 − 5
+    assert.equal(r.realizedPL, 15); // 115 − 100
+    assert.equal(r.remainingQty, 0);
+  });
+
+  it("vender todo deja 0 participaciones (clamp por redondeo)", () => {
+    const r = computeSale({ ...base, mode: "units", amount: 10 + 1e-12 });
+    assert.ok(r.ok);
+    if (!r.ok) return;
+    assert.equal(r.unitsOut, 10);
+    assert.equal(r.remainingQty, 0);
+  });
+
+  it("rechaza vender más de lo disponible", () => {
+    const r = computeSale({ ...base, mode: "units", amount: 11 });
+    assert.equal(r.ok, false);
+  });
+
+  it("rechaza cantidad o precio no positivos", () => {
+    assert.equal(computeSale({ ...base, mode: "units", amount: 0 }).ok, false);
+    assert.equal(computeSale({ ...base, mode: "units", amount: 4, price: 0 }).ok, false);
   });
 });

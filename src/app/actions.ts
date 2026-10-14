@@ -5,7 +5,19 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { computeAppraisal } from "@/lib/valuation";
-import { TX_KINDS, localDateKey, computeTransfer, type ImportResult } from "@/lib/calc";
+import {
+  TX_KINDS,
+  localDateKey,
+  computeTransfer,
+  computeSale,
+  SALE_KIND,
+  toDcaPauses,
+  activeDcaPause,
+  type DcaPause,
+  type ImportResult,
+} from "@/lib/calc";
+import { getFxRate } from "@/lib/finance";
+import { REF_KINDS } from "@/lib/valuationBlend";
 
 async function requireUser() {
   const session = await auth();
@@ -113,11 +125,35 @@ function holdingFromForm(formData: FormData) {
   return { ...data, dcaStartDate };
 }
 
+/**
+ * Historial de pausas del DCA según la casilla "Pausar aportaciones":
+ *  · marcar (sin pausa vigente) → abre una pausa desde el día 1 de este mes o del
+ *    siguiente (`dcaPauseFrom`), así se omite (o no) la aportación del mes en curso;
+ *  · desmarcar (con pausa vigente) → la cierra ahora: la próxima aportación cuenta.
+ *    Si estaba programada para un mes que aún no ha empezado, se descarta.
+ * Las pausas cerradas se conservan para que lo ya aportado no cambie.
+ */
+function nextDcaPauses(current: DcaPause[], formData: FormData, now = new Date()): DcaPause[] {
+  const wantPaused = formData.get("dcaPaused") != null;
+  const active = activeDcaPause(current);
+  if (wantPaused && !active) {
+    const fromNext = str(formData.get("dcaPauseFrom")) === "next";
+    const from = new Date(now.getFullYear(), now.getMonth() + (fromNext ? 1 : 0), 1, 0, 0, 0);
+    return [...current, { from: from.toISOString(), to: null }];
+  }
+  if (!wantPaused && active) {
+    if (new Date(active.from) > now) return current.filter((p) => p !== active);
+    return current.map((p) => (p === active ? { ...p, to: now.toISOString() } : p));
+  }
+  return current;
+}
+
 export async function addHolding(formData: FormData): Promise<SaveResult> {
   const userId = await requireUser();
   const data = holdingFromForm(formData);
   if ("error" in data) return data;
-  await prisma.holding.create({ data: { userId, ...data } });
+  const dcaPauses = nextDcaPauses([], formData);
+  await prisma.holding.create({ data: { userId, ...data, dcaPauses } });
   revalidatePath("/dashboard");
 }
 
@@ -126,8 +162,15 @@ export async function updateHolding(formData: FormData): Promise<SaveResult> {
   const id = str(formData.get("id"));
   const data = holdingFromForm(formData);
   if ("error" in data) return data;
-  await prisma.holding.updateMany({ where: { id, userId }, data });
+  const existing = await prisma.holding.findFirst({
+    where: { id, userId },
+    select: { dcaPauses: true },
+  });
+  if (!existing) return { error: "Inversión no encontrada." };
+  const dcaPauses = nextDcaPauses(toDcaPauses(existing.dcaPauses), formData);
+  await prisma.holding.updateMany({ where: { id, userId }, data: { ...data, dcaPauses } });
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/movimientos");
 }
 
 // ── Holding transfer ─────────────────────────────────────
@@ -291,6 +334,111 @@ export async function transferHolding(formData: FormData): Promise<SaveResult> {
   if (data.commission > 0) revalidatePath("/dashboard/movimientos");
 }
 
+// ── Holding sale (partial / full) ────────────────────────
+
+const sellSchema = z.object({
+  id: z.string().min(1),
+  mode: z.enum(["eur", "units"]),
+  amount: z.number().positive(),
+  price: z.number().positive(),
+  commission: z.number().min(0),
+  accountId: z.string().nullable(),
+  saleDate: z.date(),
+});
+
+export async function sellHolding(formData: FormData): Promise<SaveResult> {
+  const userId = await requireUser();
+  const parsed = sellSchema.safeParse({
+    id: str(formData.get("id")),
+    mode: str(formData.get("mode")) === "units" ? "units" : "eur",
+    amount: num(formData.get("amount")),
+    price: num(formData.get("price")),
+    commission: num(formData.get("commission")),
+    accountId: str(formData.get("accountId")) || null,
+    saleDate: parseDate(formData.get("saleDate")) ?? new Date(),
+  });
+  if (!parsed.success) return zodError(parsed.error);
+  const data = parsed.data;
+  if (!data.accountId) return { error: "Elige la cuenta donde entra el dinero." };
+
+  const holding = await prisma.holding.findFirst({ where: { id: data.id, userId } });
+  if (!holding) return { error: "Inversión no encontrada." };
+
+  const account = await prisma.cashAccount.findFirst({
+    where: { id: data.accountId, userId },
+  });
+  if (!account) return { error: "Cuenta destino no válida." };
+
+  // Solo se venden participaciones manuales (como en el traspaso); el DCA
+  // acumulado se calcula aparte y no se vende aquí.
+  const sale = computeSale({
+    mode: data.mode,
+    amount: data.amount,
+    price: data.price,
+    quantity: holding.quantity,
+    avgBuyPrice: holding.avgBuyPrice,
+    commission: data.commission,
+  });
+  if (!sale.ok) return { error: sale.error };
+
+  // Importes en la divisa de la CUENTA: los movimientos suman sobre su saldo,
+  // que está en su propia divisa. Se registra el bruto como ingreso "Venta" y la
+  // comisión como gasto aparte (trazable, igual que en el traspaso).
+  const rate = await getFxRate(holding.currency, account.currency);
+  const grossAcc = sale.gross * rate;
+  const commissionAcc = data.commission * rate;
+  const units = Math.round(sale.unitsOut * 1e6) / 1e6;
+  const saleKey = localDateKey(data.saleDate);
+
+  await prisma.$transaction(async (tx) => {
+    if (sale.remainingQty <= 1e-9 && holding.dcaAmount <= 0) {
+      // Venta total y sin plan DCA activo: la posición desaparece.
+      await tx.holding.delete({ where: { id: holding.id } });
+    } else {
+      // Venta parcial (o total con DCA aún activo): baja la cantidad manual.
+      await tx.holding.update({
+        where: { id: holding.id },
+        data: { quantity: sale.remainingQty },
+      });
+    }
+
+    await tx.transaction.create({
+      data: {
+        userId,
+        type: "INCOME",
+        kind: SALE_KIND,
+        amount: grossAcc,
+        currency: account.currency,
+        date: data.saleDate,
+        category: `Venta ${holding.symbol}`,
+        description: `Venta ${units} part. × ${data.price} ${holding.currency}`,
+        accountId: account.id,
+        cashback: 0,
+      },
+    });
+
+    if (data.commission > 0) {
+      await tx.transaction.create({
+        data: {
+          userId,
+          type: "EXPENSE",
+          kind: "Gastos variables",
+          amount: commissionAcc,
+          currency: account.currency,
+          date: data.saleDate,
+          category: "Comisión venta",
+          description: `Comisión venta ${holding.symbol} (${saleKey})`,
+          accountId: account.id,
+          cashback: 0,
+        },
+      });
+    }
+  });
+
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/movimientos");
+}
+
 // ── Properties ───────────────────────────────────────────
 
 const propertySchema = z.object({
@@ -334,7 +482,13 @@ function propertyFromForm(formData: FormData) {
  *  valor cambió, para no inflar el histórico con duplicados). */
 async function applyAppraisal(userId: string, propertyId: string, cadastralRef: string | null) {
   if (!cadastralRef) return;
-  const appraisal = await computeAppraisal(cadastralRef);
+  const refs = await prisma.propertyReference.findMany({
+    where: { propertyId, property: { userId } },
+  });
+  const appraisal = await computeAppraisal(
+    cadastralRef,
+    refs.map((r) => ({ kind: r.kind, label: r.label, value: r.value, date: r.date.toISOString() })),
+  );
   if (!appraisal) return;
   await prisma.property.updateMany({
     where: { id: propertyId, userId },
@@ -343,6 +497,8 @@ async function applyAppraisal(userId: string, propertyId: string, cadastralRef: 
       province: appraisal.province,
       appraisedValue: appraisal.value,
       appraisedAt: new Date(),
+      appraisalSource: appraisal.source,
+      appraisalDetail: appraisal.detail,
     },
   });
   const last = await prisma.propertyValuation.findFirst({
@@ -387,6 +543,61 @@ export async function refreshPropertyValuation(formData: FormData) {
   const prop = await prisma.property.findFirst({ where: { id, userId } });
   if (prop?.cadastralRef) {
     await applyAppraisal(userId, id, prop.cadastralRef);
+  }
+  revalidatePath("/dashboard");
+}
+
+// ── Property valuation references ────────────────────────
+
+const refSchema = z.object({
+  propertyId: z.string().min(1),
+  kind: z.enum(REF_KINDS),
+  label: z.string().max(80).nullable(),
+  mode: z.enum(["total", "m2"]),
+  amount: z.number().positive(),
+  date: z.date(),
+});
+
+/** Añade una valoración de referencia (tasación, valor de referencia del
+ *  Catastro, Notariado, valorador online…) y recalcula la tasación. */
+export async function addPropertyReference(formData: FormData): Promise<SaveResult> {
+  const userId = await requireUser();
+  const parsed = refSchema.safeParse({
+    propertyId: str(formData.get("propertyId")),
+    kind: str(formData.get("kind")) || "OTRO",
+    label: str(formData.get("label")) || null,
+    mode: str(formData.get("mode")) === "m2" ? "m2" : "total",
+    amount: num(formData.get("amount")),
+    date: parseDate(formData.get("date")) ?? new Date(),
+  });
+  if (!parsed.success) return zodError(parsed.error);
+  const d = parsed.data;
+  if (d.date > new Date()) return { error: "La fecha no puede ser futura." };
+
+  const prop = await prisma.property.findFirst({
+    where: { id: d.propertyId, userId },
+    select: { id: true, surfaceM2: true, cadastralRef: true, autoValuation: true },
+  });
+  if (!prop) return { error: "Inmueble no encontrado." };
+
+  let value = d.amount;
+  let pricePerM2: number | null = null;
+  if (d.mode === "m2") {
+    if (!prop.surfaceM2) {
+      return {
+        error:
+          "Aún no se conocen los m² del inmueble: activa la tasación online con su referencia catastral o introduce el importe total.",
+      };
+    }
+    pricePerM2 = d.amount;
+    value = d.amount * prop.surfaceM2;
+  }
+
+  await prisma.propertyReference.create({
+    data: { propertyId: prop.id, kind: d.kind, label: d.label, value, pricePerM2, date: d.date },
+  });
+  if (prop.autoValuation && prop.cadastralRef) {
+    await applyAppraisal(userId, prop.id, prop.cadastralRef);
   }
   revalidatePath("/dashboard");
 }
@@ -611,7 +822,7 @@ export async function importTransactions(
     return { imported: 0, skipped: 0, error: "No se recibió ningún archivo." };
   }
 
-  let rows: {
+  const rows: {
     date: Date;
     kind: (typeof TX_KINDS)[number];
     type: "INCOME" | "EXPENSE";
@@ -763,6 +974,19 @@ export async function deleteItem(formData: FormData) {
     case "transaction":
       await prisma.transaction.deleteMany({ where: { id, userId } });
       break;
+    case "propertyReference": {
+      // Propiedad comprobada a través del inmueble; al quitarla se recalcula.
+      const ref = await prisma.propertyReference.findFirst({
+        where: { id, property: { userId } },
+        select: { property: { select: { id: true, cadastralRef: true, autoValuation: true } } },
+      });
+      if (!ref) break;
+      await prisma.propertyReference.delete({ where: { id } });
+      if (ref.property.autoValuation && ref.property.cadastralRef) {
+        await applyAppraisal(userId, ref.property.id, ref.property.cadastralRef);
+      }
+      break;
+    }
   }
   revalidatePath("/dashboard");
 }

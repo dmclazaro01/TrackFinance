@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { addHolding, updateHolding } from "@/app/actions";
 import { Modal, SubmitButton, useFormAction, FormError } from "@/components/ui";
-import { localDateKey } from "@/lib/calc";
+import { activeDcaPause, localDateKey } from "@/lib/calc";
 import type { EnrichedHolding } from "@/lib/calc";
 import { Field, EditIcon } from "./shared";
 
@@ -73,6 +73,60 @@ function SymbolSearch({ onPick }: { onPick: (r: SearchResult) => void }) {
             </li>
           ))}
         </ul>
+      )}
+    </div>
+  );
+}
+
+const monthName = (d: Date) => d.toLocaleDateString("es-ES", { month: "long" });
+const monthYear = (iso: string) =>
+  new Date(iso).toLocaleDateString("es-ES", { month: "long", year: "numeric" });
+
+/** Casilla para pausar temporalmente el DCA (y reanudarlo al desmarcar). */
+function DcaPauseControl({ holding }: { holding: EnrichedHolding }) {
+  const active = activeDcaPause(holding.dcaPauses);
+  const [checked, setChecked] = useState(!!active);
+  const now = new Date();
+  const thisMonth = monthName(now);
+  const nextMonth = monthName(new Date(now.getFullYear(), now.getMonth() + 1, 1));
+  const scheduled = active && new Date(active.from) > now;
+
+  return (
+    <div className="col-span-2 mt-1 border-t border-[var(--border)] pt-3">
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          name="dcaPaused"
+          type="checkbox"
+          checked={checked}
+          onChange={(e) => setChecked(e.target.checked)}
+          className="w-4 h-4 accent-[var(--accent)]"
+        />
+        Pausar aportaciones temporalmente
+      </label>
+
+      {checked && !active && (
+        <div className="mt-2">
+          <Field label="Pausar desde">
+            <select name="dcaPauseFrom" className="input" defaultValue="this">
+              <option value="this">Este mes (no cuenta la aportación de {thisMonth})</option>
+              <option value="next">Desde {nextMonth} (aún cuenta la de {thisMonth})</option>
+            </select>
+          </Field>
+          <p className="text-xs text-muted mt-1">
+            Lo ya aportado no cambia. Desmarca la casilla cuando quieras reanudarlo.
+          </p>
+        </div>
+      )}
+      {checked && active && (
+        <p className="text-xs text-muted mt-1.5">
+          {scheduled ? "Se pausará desde " : "En pausa desde "}
+          {monthYear(active.from)}. Desmarca y guarda para reanudarlo.
+        </p>
+      )}
+      {!checked && active && (
+        <p className="text-xs text-muted mt-1.5">
+          Al guardar se reanuda: la próxima aportación del plan vuelve a contar.
+        </p>
       )}
     </div>
   );
@@ -195,6 +249,7 @@ function HoldingForm({
                 defaultValue={initial?.dcaStartDate ? localDateKey(initial.dcaStartDate) : ""}
               />
             </Field>
+            {isEdit && initial!.dcaAmount > 0 && <DcaPauseControl holding={initial!} />}
           </div>
         </div>
 
