@@ -1,0 +1,29 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Estándar de la categoría</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#0b1020;--side:#0e1428;--card:#131a30;--line:rgba(232,236,244,.09);--t1:#e8ecf4;--t2:#aab3c5;--t3:#8791a6;--blue:#3b82f6;--grn:#34d399;--red:#f87171}
+*{box-sizing:border-box;margin:0}body{width:1440px;height:900px;overflow:hidden;background:var(--bg);color:var(--t1);font:400 14px/20px Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;display:grid;grid-template-columns:240px 1fr}
+aside{background:var(--side);border-right:1px solid var(--line);padding:24px 16px}.brand{font:700 18px/24px Inter;padding:0 8px 28px}
+aside a{display:flex;gap:12px;align-items:center;height:40px;padding:0 12px;border-radius:10px;color:var(--t2);font-weight:500}aside a.on{background:rgba(59,130,246,.16);color:#fff}aside a b{width:16px;height:16px;border-radius:5px;background:currentColor;opacity:.5}
+main{padding:28px 32px;min-width:0}.hd{display:flex;justify-content:space-between;align-items:center}.hd h1{font:600 24px/32px Inter}.hd p{color:var(--t3);margin-top:2px}
+.btn{height:38px;padding:0 18px;border-radius:10px;background:var(--blue);font:600 14px/38px Inter;display:inline-block}
+.hero{margin-top:20px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;display:grid;grid-template-columns:1fr 1.5fr;gap:24px}
+.big{font:700 56px/60px Inter;letter-spacing:-.03em;margin-top:6px}.d{color:var(--grn);font-weight:600;margin-top:8px}.t3{color:var(--t3)}
+svg{width:100%;height:150px;display:block}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:16px}
+.k{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}.k .v{font:600 28px/32px Inter;margin-top:6px}.k small{display:block;margin-top:4px;color:var(--grn);font-size:13px}
+.row{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;margin-top:16px}
+.p{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}.p h2{font:600 15px/20px Inter;margin-bottom:12px}
+.do{display:flex;gap:24px;align-items:center}.dn{width:130px;height:130px;border-radius:50%;background:conic-gradient(#3b82f6 0 87%,#34d399 87% 96.5%,#fbbf24 96.5% 100%);position:relative;flex:none}.dn:after{content:"";position:absolute;inset:26px;border-radius:50%;background:var(--card)}
+.lg div{display:flex;justify-content:space-between;gap:24px;height:28px;align-items:center;color:var(--t2);width:230px}
+.tl div{display:flex;justify-content:space-between;height:36px;align-items:center;border-bottom:1px solid var(--line)}.tl div:last-child{border:0}
+</style></head><body>
+<aside><div class="brand">TrackFinance</div><a class="on"><b></b>Resumen</a><a><b></b>Inversiones</a><a><b></b>Inmuebles</a><a><b></b>Cuentas</a><a><b></b>Movimientos</a><a><b></b>Seguros</a></aside>
+<main>
+<div class="hd"><div><h1>Buenas tardes</h1><p class="t3">Tu patrimonio, en tiempo real</p></div><span class="btn">+ Añadir movimiento</span></div>
+<div class="hero"><div><div class="t3">Patrimonio neto</div><div class="big">41.280 €</div><div class="d">▲ 1.070 € este mes</div></div>
+ <svg viewBox="0 0 640 150" preserveAspectRatio="none"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6" stop-opacity=".4"/><stop offset="1" stop-color="#3b82f6" stop-opacity="0"/></linearGradient></defs><path d="M0 128L53 124L107 120L160 114L213 96L267 92L320 84L373 76L427 70L480 56L533 62L586 40L640 28L640 150L0 150Z" fill="url(#g)"/><path d="M0 128L53 124L107 120L160 114L213 96L267 92L320 84L373 76L427 70L480 56L533 62L586 40L640 28" fill="none" stroke="#3b82f6" stroke-width="2.5"/></svg></div>
+<div class="kp"><div class="k"><div class="t3">Inversiones</div><div class="v">18.420 €</div><small>▲ 8,7 %</small></div><div class="k"><div class="t3">Efectivo</div><div class="v">6.310 €</div><small>4 cuentas</small></div><div class="k"><div class="t3">Hipoteca</div><div class="v">151.450 €</div><small style="color:var(--t3)">359 cuotas</small></div><div class="k"><div class="t3">Ahorro del mes</div><div class="v">655 €</div><small>▲ 120 €</small></div></div>
+<div class="row"><div class="p"><h2>Reparto</h2><div class="do"><div class="dn"></div><div class="lg"><div><span>Vivienda</span><b>87 %</b></div><div><span>Inversiones</span><b>9,6 %</b></div><div><span>Efectivo</span><b>3,3 %</b></div></div></div></div>
+<div class="p tl"><h2>Posiciones</h2><div><span>Fidelity MSCI World</span><b>4.812 €</b></div><div><span>Fidelity S&amp;P 500</span><b>3.205 €</b></div><div><span>iShares Emerging Markets</span><b>1.940 €</b></div><div><span>DWS Oro y metales</span><b>1.610 €</b></div></div></div>
+</main></body></html>

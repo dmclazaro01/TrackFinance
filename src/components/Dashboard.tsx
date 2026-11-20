@@ -65,10 +65,13 @@ export default function Dashboard({
   initial,
   user,
   signOutSlot,
+  altHref = "/dashboard/alt",
 }: {
   initial: PortfolioSnapshot;
   user: { name?: string | null; email?: string | null; image?: string | null };
   signOutSlot: ReactNode;
+  /** Enlace a la versión alternativa del panel (diseño «Serie Europa»). */
+  altHref?: string;
 }) {
   const [data, setData] = useState<PortfolioSnapshot>(initial);
   const [refreshing, setRefreshing] = useState(false);
@@ -177,6 +180,9 @@ export default function Dashboard({
             <span className="hidden sm:inline">TrackFinance</span>
           </div>
           <div className="flex items-center gap-3">
+            <a href={altHref} className="btn btn-ghost text-sm hidden sm:inline-flex">
+              Ver diseño alternativo
+            </a>
             <ThemeToggle />
             <button
               onClick={refresh}

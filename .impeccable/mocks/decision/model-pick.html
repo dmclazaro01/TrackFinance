@@ -1,0 +1,48 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>La hoja de nómina</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root{--g:#f4f7fb;--c:#fff;--ink:#1a2433;--ink2:#46526a;--mute:#5d6a80;--rule:#c9d3e0;--tint:#eaf0f8;--blue:#2457a6;--pos:#1d7a4c;--neg:#b3382c}
+*{box-sizing:border-box;margin:0}body{width:1440px;height:900px;overflow:hidden;background:var(--g);color:var(--ink);font:400 14px/20px "Hanken Grotesk",system-ui,sans-serif;font-variant-numeric:tabular-nums;display:grid;grid-template-columns:232px 1fr}
+aside{background:var(--c);border-right:1px solid var(--rule);padding:20px 12px}
+.brand{font:700 17px/24px "Hanken Grotesk";padding:0 10px 24px;color:var(--blue)}
+aside a{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:8px;color:var(--ink2);font-weight:500}aside a.on{background:var(--tint);color:var(--blue);font-weight:600}
+aside a b{width:16px;height:16px;border:1.5px solid currentColor;border-radius:4px}
+main{padding:24px 32px;min-width:0}
+.hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.hd h1{font:600 24px/32px "Hanken Grotesk"}.hd p{color:var(--mute);font-size:13px}
+.btn{height:36px;padding:0 16px;border-radius:8px;border:1px solid var(--rule);background:var(--c);font:600 14px/34px "Hanken Grotesk";margin-left:8px;display:inline-block}.btn.p{background:var(--blue);color:#fff;border-color:var(--blue)}
+.liq{background:var(--c);border:1px solid var(--rule);border-radius:4px}
+.cap{display:flex;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--rule);background:var(--tint);font-size:12px;font-weight:600;color:var(--ink2)}
+.cols{display:grid;grid-template-columns:1fr 1fr}.col+.col{border-left:1px solid var(--rule)}
+.ch{padding:10px 20px;font-size:12px;font-weight:600;color:var(--mute);border-bottom:1px solid var(--rule);display:flex;justify-content:space-between}
+.ln{display:flex;justify-content:space-between;padding:0 20px;height:40px;align-items:center;border-bottom:1px solid #e3e9f1}.ln span:last-child{font-weight:500}
+.ln small{display:block;font-size:12px;color:var(--mute);line-height:14px}
+.tot{display:flex;justify-content:space-between;padding:0 20px;height:44px;align-items:center;font-weight:700;border-top:2px solid var(--ink);background:#f8fafd}
+.liquido{display:flex;justify-content:space-between;align-items:center;padding:0 20px;height:72px;border-top:2px solid var(--ink);background:var(--tint)}
+.liquido span:first-child{font-weight:600;font-size:15px}.liquido span:last-child{font:700 40px/40px "Hanken Grotesk";letter-spacing:-.02em}
+.two{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;margin-top:16px}
+.pnl{background:var(--c);border:1px solid var(--rule);border-radius:4px;padding:16px 20px}
+.pnl h2{font:600 14px/20px "Hanken Grotesk";color:var(--ink2)}
+svg{display:block;width:100%;height:150px;margin-top:8px}
+.m{display:flex;justify-content:space-between;height:36px;align-items:center;border-bottom:1px solid #e3e9f1}.m b{font-weight:600}.m:last-child{border:0;font-weight:700}
+</style></head><body>
+<aside><div class="brand">TrackFinance</div><a class="on"><b></b>Resumen</a><a><b></b>Inversiones</a><a><b></b>Inmuebles</a><a><b></b>Cuentas</a><a><b></b>Movimientos</a><a><b></b>Seguros</a></aside>
+<main>
+<div class="hd"><div><h1>Liquidación a 5 de noviembre de 2026</h1><p>Precios actualizados hace 10 s</p></div><div><span class="btn">Vender</span><span class="btn p">Añadir movimiento</span></div></div>
+<div class="liq"><div class="cap"><span>CONCEPTOS</span><span>IMPORTES EN EUROS</span></div>
+ <div class="cols">
+  <div class="col"><div class="ch"><span>Activos</span><span>Importe</span></div>
+   <div class="ln"><span>Vivienda<small>Tasación estimada · 3 referencias</small></span><span>168.000,00</span></div>
+   <div class="ln"><span>Inversiones<small>13 posiciones · precios en vivo</small></span><span>18.420,00</span></div>
+   <div class="ln"><span>Efectivo<small>4 cuentas</small></span><span>6.310,00</span></div>
+   <div class="tot"><span>Total activos</span><span>192.730,00</span></div></div>
+  <div class="col"><div class="ch"><span>Pasivos</span><span>Importe</span></div>
+   <div class="ln"><span>Hipoteca<small>3,41 % TIN · 359 cuotas</small></span><span>151.450,00</span></div>
+   <div class="ln"><span>Deudas<small>Sin deudas registradas</small></span><span>0,00</span></div>
+   <div class="ln"><span>&nbsp;</span><span></span></div>
+   <div class="tot"><span>Total pasivos</span><span>151.450,00</span></div></div>
+ </div>
+ <div class="liquido"><span>Patrimonio neto (líquido)</span><span>41.280,00 €</span></div></div>
+<div class="two">
+ <div class="pnl"><h2>Evolución del patrimonio neto</h2><svg viewBox="0 0 640 150" preserveAspectRatio="none"><g stroke="#e3e9f1"><path d="M0 30H640M0 75H640M0 120H640"/></g><path d="M0 128L53 124L107 120L160 114L213 96L267 92L320 84L373 76L427 70L480 56L533 62L586 40L640 28" fill="none" stroke="#2457a6" stroke-width="2"/></svg></div>
+ <div class="pnl"><h2>Este mes</h2><div class="m"><span>Ingresos</span><b>2.140,00</b></div><div class="m"><span>Gastos</span><b>−1.180,00</b></div><div class="m"><span>Aportado vía DCA</span><b>−305,00</b></div><div class="m"><span>Neto del mes</span><b>655,00</b></div></div>
+</div></main></body></html>

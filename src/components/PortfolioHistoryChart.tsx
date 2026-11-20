@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   AreaChart,
   Area,
@@ -13,6 +13,19 @@ import {
 } from "recharts";
 import { fmtCurrency, fmtPct } from "@/lib/calc";
 import { useThemeColors } from "@/components/dashboard/theme";
+
+/** Respeta `prefers-reduced-motion`: sin él, Recharts anima el trazado al entrar. */
+function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      const m = window.matchMedia("(prefers-reduced-motion: reduce)");
+      m.addEventListener("change", notify);
+      return () => m.removeEventListener("change", notify);
+    },
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false,
+  );
+}
 
 type Point = { date: string; value: number; cost?: number };
 type Range = "1S" | "1M" | "1A";
@@ -43,8 +56,8 @@ const MODE_INFO: Record<Mode, { tab: string; title: string; help: string }> = {
 
 /** Descarga perezosa: cada serie se pide la primera vez que se muestra. Un
  *  fallo NO se confunde con "no hay datos": queda en `failed` para reintentar. */
-function useSeries<T>(url: string, enabled: boolean) {
-  const [data, setData] = useState<T[] | null>(null);
+function useSeries<T>(url: string, enabled: boolean, preset?: T[]) {
+  const [data, setData] = useState<T[] | null>(preset ?? null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -68,14 +81,27 @@ function useSeries<T>(url: string, enabled: boolean) {
   return { data, failed, retry };
 }
 
-export function PortfolioHistoryChart({ base }: { base: string }) {
+export function PortfolioHistoryChart({
+  base,
+  bare = false,
+  presetPerf,
+  presetSnaps,
+}: {
+  base: string;
+  /** Sin tarjeta propia: para incrustarla en un panel que ya la tiene. */
+  bare?: boolean;
+  /** Series precargadas (vistas previas con datos de ejemplo): no hace fetch. */
+  presetPerf?: Point[];
+  presetSnaps?: Snapshot[];
+}) {
   const [mode, setMode] = useState<Mode>("rendimiento");
   const [metric, setMetric] = useState<Metric>("netWorth");
   const [range, setRange] = useState<Range>("1M");
   const color = useThemeColors();
+  const reducedMotion = usePrefersReducedMotion();
 
-  const perfQ = useSeries<Point>("/api/portfolio/history", mode === "rendimiento");
-  const snapQ = useSeries<Snapshot>("/api/portfolio/snapshots", mode === "historial");
+  const perfQ = useSeries<Point>("/api/portfolio/history", mode === "rendimiento", presetPerf);
+  const snapQ = useSeries<Snapshot>("/api/portfolio/snapshots", mode === "historial", presetSnaps);
   const perf = perfQ.data;
   const snaps = snapQ.data;
   const active = mode === "rendimiento" ? perfQ : snapQ;
@@ -105,6 +131,15 @@ export function PortfolioHistoryChart({ base }: { base: string }) {
   }, [data]);
 
   const c = (v: number) => fmtCurrency(v, base);
+  // Con un rango estrecho, redondear a miles repite etiquetas (8k, 8k, 8k, 7k):
+  // se añade un decimal cuando el rango no llega a 4.000.
+  const span = data.length
+    ? Math.max(...data.map((p) => p.value)) - Math.min(...data.map((p) => p.value))
+    : 0;
+  const tickK = (v: number) =>
+    Math.abs(v) >= 1000
+      ? `${(v / 1000).toFixed(span > 0 && span < 4000 ? 1 : 0).replace(".", ",")}k`
+      : String(Math.round(v));
   const fmtDate = (d: string) => {
     const date = new Date(d);
     return range === "1A"
@@ -121,7 +156,7 @@ export function PortfolioHistoryChart({ base }: { base: string }) {
       : { background: "var(--surface-2)", color: "var(--muted)" };
 
   return (
-    <div className="card p-6">
+    <div className={bare ? "" : "card p-6"}>
       <div className="flex gap-1 mb-4" role="tablist" aria-label="Tipo de gráfica">
         {(Object.keys(MODE_INFO) as Mode[]).map((m) => (
           <button
@@ -243,7 +278,7 @@ export function PortfolioHistoryChart({ base }: { base: string }) {
                 <YAxis
                   tick={{ fill: color.muted, fontSize: 11 }}
                   width={48}
-                  tickFormatter={(v: number) => `${Math.round(v / 1000)}k`}
+                  tickFormatter={tickK}
                   domain={["auto", "auto"]}
                 />
                 <Tooltip
@@ -260,6 +295,7 @@ export function PortfolioHistoryChart({ base }: { base: string }) {
                 />
                 <Area
                   type="monotone"
+                  isAnimationActive={!reducedMotion}
                   dataKey="value"
                   stroke={color.accent}
                   strokeWidth={2}
@@ -268,6 +304,7 @@ export function PortfolioHistoryChart({ base }: { base: string }) {
                 {showCost && (
                   <Line
                     type="monotone"
+                    isAnimationActive={!reducedMotion}
                     dataKey="cost"
                     stroke={color.muted}
                     strokeWidth={1.5}

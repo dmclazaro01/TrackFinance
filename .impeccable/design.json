@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-05T00:00:00.000Z",
+  "title": "Design System: TrackFinance · Serie Europa",
+  "extensions": {
+    "colorMeta": {
+      "security-paper": { "role": "neutral", "displayName": "Papel de seguridad", "canonical": "#eef2ee", "tonalRamp": ["#0e1915", "#14231e", "#1b2e27", "#2b4137", "#56665e", "#cfd9d2", "#e6ece7", "#f9fbf8"] },
+      "ink": { "role": "primary", "displayName": "Tinta verde", "canonical": "#14261f", "tonalRamp": ["#0a120f", "#14261f", "#22403a", "#385a50", "#56665e", "#8fa299", "#cfd9d2", "#e7f0ea"] },
+      "rail-green": { "role": "primary", "displayName": "Carril verde", "canonical": "#17332b", "tonalRamp": ["#0e1915", "#16382e", "#17332b", "#24493f", "#385a50", "#6c8a7d", "#a2bdb1", "#dbe8e1"] },
+      "vivienda-violet": { "role": "secondary", "displayName": "Violeta vivienda", "canonical": "#7a56a8", "tonalRamp": ["#2c1f3d", "#4a3469", "#5f4287", "#7a56a8", "#957ac0", "#b095d6", "#cdbde6", "#e8dff3"] },
+      "inversiones-blue": { "role": "secondary", "displayName": "Azul inversiones", "canonical": "#3f7fc9", "tonalRamp": ["#14304f", "#1f4a7d", "#2d63a2", "#3f7fc9", "#6ba6ea", "#9cc3f0", "#c6dcf6", "#e3eefa"] },
+      "efectivo-orange": { "role": "secondary", "displayName": "Naranja efectivo", "canonical": "#e0731f", "tonalRamp": ["#4a2308", "#7a3a0f", "#a85314", "#e0731f", "#f09a52", "#f5b988", "#f9d6b9", "#fcebdc"] },
+      "pasivo-grey": { "role": "secondary", "displayName": "Gris pasivo", "canonical": "#55645d", "tonalRamp": ["#1f2724", "#323d38", "#44514b", "#55645d", "#8fa299", "#aab9b1", "#cfd9d2", "#e6ece7"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Cifra", "purpose": "Patrimonio neto: una sola cifra por pantalla." },
+      "headline": { "displayName": "Título de página", "purpose": "Resumen · mes y año." },
+      "title": { "displayName": "Sección", "purpose": "Encabezados de sección." },
+      "body": { "displayName": "Cuerpo", "purpose": "Contenido y descripciones." },
+      "label": { "displayName": "Etiqueta", "purpose": "Notas, cabeceras de columna y leyenda." }
+    },
+    "shadows": [
+      { "name": "float-menu", "value": "0 8px 24px rgba(0, 0, 0, 0.28)", "purpose": "Menú Más flotante de la barra inferior móvil." },
+      { "name": "field-focus", "value": "0 0 0 3px color-mix(in srgb, var(--inv) 24%, transparent)", "purpose": "Anillo de foco de campos." }
+    ],
+    "motion": [
+      { "name": "nav-hover", "value": "background-color 150ms ease-out, color 150ms ease-out", "purpose": "Enlaces del carril; se desactiva con prefers-reduced-motion." }
+    ],
+    "breakpoints": [
+      { "name": "figure-large", "value": "640px" },
+      { "name": "two-column", "value": "900px" },
+      { "name": "tabs-to-rail", "value": "1024px" },
+      { "name": "paired-sections", "value": "1100px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botón primario",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Acción principal (Añadir movimiento).",
+      "html": "<button class=\"ds-btn-primary\">+ Añadir movimiento</button>",
+      "css": ".ds-btn-primary{background:#14261f;color:#fff;height:36px;padding:0 16px;border:0;border-radius:4px;font:600 14px/20px 'Hanken Grotesk',ui-sans-serif,system-ui,sans-serif;cursor:pointer}.ds-btn-primary:hover{background:#000}.ds-btn-primary:focus-visible{outline:2px solid #3f7fc9;outline-offset:2px}"
+    },
+    {
+      "name": "Botón secundario",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Acciones secundarias (Vender, Editar).",
+      "html": "<button class=\"ds-btn-ghost\">Vender</button>",
+      "css": ".ds-btn-ghost{background:#f9fbf8;color:#14261f;height:36px;padding:0 16px;border:1px solid #cfd9d2;border-radius:4px;font:600 14px/20px 'Hanken Grotesk',ui-sans-serif,system-ui,sans-serif;cursor:pointer}.ds-btn-ghost:hover{background:#dde5de}.ds-btn-ghost:focus-visible{outline:2px solid #3f7fc9;outline-offset:2px}"
+    },
+    {
+      "name": "Campo",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo de texto de formularios.",
+      "html": "<input class=\"ds-input\" value=\"1.658,00\" />",
+      "css": ".ds-input{background:#e6ece7;color:#14261f;height:36px;padding:0 12px;border:1px solid #cfd9d2;border-radius:4px;font:400 14px/20px 'Hanken Grotesk',ui-sans-serif,system-ui,sans-serif;font-variant-numeric:tabular-nums}.ds-input:focus{outline:none;border-color:#3f7fc9;box-shadow:0 0 0 3px rgba(63,127,201,.24)}"
+    },
+    {
+      "name": "Hilo de procedencia",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "Columna segmentada: macizo = dato, rayado = estimado, hueco = desfasado.",
+      "html": "<div class=\"ds-thread\"><i class=\"ds-est ds-viv\"></i><i class=\"ds-stale ds-inv\"></i><i class=\"ds-est ds-efe\"></i></div>",
+      "css": ".ds-thread{display:flex;flex-direction:column;width:12px;height:120px}.ds-thread i{display:block;border-radius:2px;flex:1 1 0}.ds-viv{--c:#7a56a8}.ds-inv{--c:#3f7fc9}.ds-efe{--c:#e0731f}.ds-est{background:repeating-linear-gradient(135deg,var(--c) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1px var(--c)}.ds-stale{background:transparent;box-shadow:inset 0 0 0 2px var(--c)}"
+    },
+    {
+      "name": "Fila de patrimonio",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Fila de leyenda: muestra de procedencia, nombre, motivo y valor.",
+      "html": "<div class=\"ds-lrow\"><span class=\"ds-sw\"></span><div><strong>Vivienda</strong><small>1 inmueble · tasación estimada</small></div><b>145.130 €</b></div>",
+      "css": ".ds-lrow{display:grid;grid-template-columns:12px 1fr auto;gap:12px;align-items:start;padding:12px 0;border-bottom:1px solid #cfd9d2;color:#14261f;font:400 14px/20px 'Hanken Grotesk',ui-sans-serif,system-ui,sans-serif;font-variant-numeric:tabular-nums}.ds-lrow strong{display:block;font-weight:500}.ds-lrow small{color:#56665e;font-size:12px;line-height:16px}.ds-lrow b{font-size:16px;line-height:24px;font-weight:600}.ds-sw{width:12px;height:12px;margin-top:4px;border-radius:2px;--c:#7a56a8;background:repeating-linear-gradient(135deg,var(--c) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1px var(--c)}"
+    },
+    {
+      "name": "Pestañas inferiores móvil",
+      "kind": "nav",
+      "refersTo": "rail",
+      "description": "Barra fija inferior de cuatro pestañas más Más.",
+      "html": "<nav class=\"ds-tabbar\"><a aria-current=\"true\">Resumen</a><a>Inversiones</a><a>Movimientos</a><a>Cuentas</a></nav>",
+      "css": ".ds-tabbar{display:flex;gap:4px;padding:4px;background:#17332b}.ds-tabbar a{flex:1;display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:4px;color:#a2bdb1;font:500 12px/16px 'Hanken Grotesk',ui-sans-serif,system-ui,sans-serif}.ds-tabbar a[aria-current=true]{background:#24493f;color:#fff}"
+    }
+  ],
+  "narrative": {
+    "northStar": "La serie Europa",
+    "overview": "Un billete europeo tiene dos capas de verdad: el papel que se lee a simple vista y los elementos de seguridad que dicen si es auténtico. Este panel copia esa jerarquía. El papel gris-verdoso es el suelo; la tinta verde oscura lleva el texto y el carril de navegación; cada categoría del patrimonio se identifica con un color de denominación y un filete en ese color. La procedencia de una cifra es la firma visual del sistema: macizo, dato; rayado, estimación; hueco, desfasado.",
+    "keyCharacteristics": [
+      "Papel de seguridad gris-verdoso (claro u oscuro según el tema de la app) y carril de tinta verde.",
+      "Color de categoría = denominación; verde y rojo reservados al estado (positivo/negativo).",
+      "Procedencia expresada por trama: macizo, rayado, hueco.",
+      "Una familia (Hanken Grotesk) con numerales tabulares en todas las cifras.",
+      "Esquinas de 2 a 4 px, secciones planas separadas por un filete de 2 px del color de su categoría."
+    ],
+    "rules": [
+      { "name": "The Denomination Rule", "body": "Verde y rojo significan estado; las categorías usan violeta, azul, naranja y gris. Nunca se intercambian.", "section": "colors" },
+      { "name": "The Shape-Before-Color Rule", "body": "Toda distinción de procedencia lleva trama (macizo, rayado, hueco) además de color.", "section": "colors" },
+      { "name": "The One Figure Rule", "body": "Solo una cifra de la pantalla usa el tamaño display.", "section": "typography" },
+      { "name": "The Flat-By-Default Rule", "body": "Ninguna superficie lleva sombra en reposo; la sombra es solo para lo que flota sobre el contenido.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do indicar la procedencia de cada cifra derivada con la trama (macizo, rayado, hueco) y escribir el motivo en texto.",
+      "Do mantener los numerales tabulares y los separadores de miles (7.681 €, +1.658,00 €).",
+      "Do usar el color de denominación para categoría y un filete de 2 px de ese color para abrir sección.",
+      "Do respetar prefers-reduced-motion en gráficas y transiciones."
+    ],
+    "donts": [
+      "Don't usar verde o rojo como color de categoría.",
+      "Don't añadir una segunda familia tipográfica ni pesos por encima de 700.",
+      "Don't apilar tarjetas dentro de tarjetas ni usar sombras de reposo.",
+      "Don't atenuar con opacidad un dato que sigue siendo legible; usa tinta atenuada.",
+      "Don't añadir guilloché u ornamento sin función: la textura de este sistema es la trama de procedencia."
+    ]
+  }
+}

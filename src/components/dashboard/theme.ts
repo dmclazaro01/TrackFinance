@@ -24,7 +24,10 @@ export function useThemeColors() {
   });
   useEffect(() => {
     const readColors = () => {
-      const s = getComputedStyle(document.documentElement);
+      // Un aspecto alternativo (p. ej. /dashboard/alt) redefine los tokens en su
+      // contenedor [data-skin]; sin él, se leen los de <html> como siempre.
+      const root = document.querySelector("[data-skin]") ?? document.documentElement;
+      const s = getComputedStyle(root);
       const read = (v: string) => s.getPropertyValue(v).trim();
       setColors({
         pie: CHART_TOKENS.map((t) => read(t)),

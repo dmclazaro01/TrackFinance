@@ -1023,5 +1023,6 @@ export function fmtCurrency(value: number, currency = "EUR"): string {
 export function fmtPct(value: number | null): string {
   if (value == null || Number.isNaN(value)) return "—";
   const sign = value > 0 ? "+" : "";
-  return `${sign}${value.toFixed(2)}%`;
+  // Coma decimal, como el resto de importes de la interfaz en español.
+  return `${sign}${value.toFixed(2).replace(".", ",")}%`;
 }
