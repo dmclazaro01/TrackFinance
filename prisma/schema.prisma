@@ -26,15 +26,17 @@ model User {
   sessions Session[]
 
   // Financial profile & holdings
-  profile      Profile?
-  properties        Property[]
-  holdings          Holding[]
-  cashAccounts      CashAccount[]
-  debts             Debt[]
-  insurances        Insurance[]
+  profile            Profile?
+  properties         Property[]
+  holdings           Holding[]
+  cashAccounts       CashAccount[]
+  debts              Debt[]
+  insurances         Insurance[]
   portfolioSnapshots PortfolioSnapshot[]
-  salaryAllocations SalaryAllocation[]
-  transactions      Transaction[]
+  salaryAllocations  SalaryAllocation[]
+  transactions       Transaction[]
+  bankConnections    BankConnection[]
+  bankAuthStates     BankAuthState[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -81,9 +83,9 @@ model VerificationToken {
 
 /// Personal financial profile: income & base currency.
 model Profile {
-  id       String @id @default(cuid())
-  userId   String @unique
-  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   baseCurrency    String  @default("EUR")
   grossSalary     Float   @default(0) // annual gross salary
@@ -121,13 +123,13 @@ model Property {
   purchaseDate  DateTime?
 
   // Online appraisal (Catastro m² × zonal €/m²), refreshed daily.
-  cadastralRef  String? // referencia catastral (20 chars) for the exact unit
-  address       String? // free-text address (display + zone)
-  province      String? // resolved from Catastro, used to pick €/m²
-  surfaceM2     Float? // built surface from Catastro
-  autoValuation Boolean   @default(false)
-  appraisedValue Float? // last computed estimate
-  appraisedAt    DateTime?
+  cadastralRef    String? // referencia catastral (20 chars) for the exact unit
+  address         String? // free-text address (display + zone)
+  province        String? // resolved from Catastro, used to pick €/m²
+  surfaceM2       Float? // built surface from Catastro
+  autoValuation   Boolean   @default(false)
+  appraisedValue  Float? // last computed estimate
+  appraisedAt     DateTime?
   appraisalSource String? // cómo se calculó appraisedValue (texto legible)
   appraisalDetail Json? // desglose: componentes de la media ponderada
 
@@ -135,10 +137,10 @@ model Property {
   references PropertyReference[]
 
   // Mortgage
-  hasMortgage       Boolean @default(false)
-  mortgageBalance   Float   @default(0) // outstanding principal
-  mortgageTin       Float   @default(0) // nominal annual interest rate (TIN) in %
-  mortgageMonths    Int     @default(0) // remaining months
+  hasMortgage       Boolean   @default(false)
+  mortgageBalance   Float     @default(0) // outstanding principal
+  mortgageTin       Float     @default(0) // nominal annual interest rate (TIN) in %
+  mortgageMonths    Int       @default(0) // remaining months
   mortgageStartDate DateTime? // desde qué mes se cobra la cuota (null = desde el inicio)
   mortgageAccountId String? // cash account the mortgage is paid from
 
@@ -280,10 +282,12 @@ model Transaction {
   description String?
   accountId   String? // cash account it affects
   cashback    Float    @default(0) // cashback earned (expenses on cashback accounts)
+  externalId  String? // id del movimiento en el banco (Enable Banking); evita duplicar al sincronizar
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([userId, externalId])
   @@index([userId, date])
 }
 
@@ -307,16 +311,16 @@ model Insurance {
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  name      String
-  type      InsuranceType @default(OTHER)
-  provider  String? // compañía aseguradora
-  premium   Float         @default(0) // importe de la prima
-  frequency PayFrequency  @default(ANNUAL)
-  coverage  Float         @default(0) // capital / suma asegurada (informativo)
-  currency  String        @default("EUR")
+  name        String
+  type        InsuranceType @default(OTHER)
+  provider    String? // compañía aseguradora
+  premium     Float         @default(0) // importe de la prima
+  frequency   PayFrequency  @default(ANNUAL)
+  coverage    Float         @default(0) // capital / suma asegurada (informativo)
+  currency    String        @default("EUR")
   renewalDate DateTime?
-  startDate DateTime? // alta: desde qué mes se cuenta (null = desde el inicio del histórico)
-  accountId String? // cash account the premium is paid from
+  startDate   DateTime? // alta: desde qué mes se cuenta (null = desde el inicio del histórico)
+  accountId   String? // cash account the premium is paid from
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -329,12 +333,58 @@ model Debt {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   name      String
-  balance   Float   @default(0) // outstanding EN `startDate`
-  tin       Float   @default(0) // nominal annual interest %
-  months    Int     @default(0) // remaining months EN `startDate`
+  balance   Float     @default(0) // outstanding EN `startDate`
+  tin       Float     @default(0) // nominal annual interest %
+  months    Int       @default(0) // remaining months EN `startDate`
   startDate DateTime? // mes del primer cargo; null = no se amortiza sola
   accountId String? // cash account the instalment is paid from
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+/// Consentimiento de solo lectura a un banco (Enable Banking / PSD2).
+model BankConnection {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  aspsp      String // nombre del banco tal como lo lista Enable Banking
+  country    String    @default("ES")
+  sessionId  String    @unique
+  validUntil DateTime? // el consentimiento caduca: hay que volver a autorizar
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  accounts BankAccount[]
+
+  @@index([userId])
+}
+
+/// Cuenta bancaria autorizada, opcionalmente enlazada a una cuenta de efectivo de la app.
+model BankAccount {
+  id           String         @id @default(cuid())
+  connectionId String
+  connection   BankConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  uid           String // identificador de la cuenta en Enable Banking (cambia con cada sesión)
+  label         String?
+  iban          String?
+  currency      String    @default("EUR")
+  cashAccountId String? // cuenta de efectivo de la app a la que se imputan los movimientos
+  lastSyncAt    DateTime?
+  lastError     String?
+  syncedFrom    DateTime? // momento de la primera sincronización: nada anterior se importa
+  baselineIds   String[]  @default([]) // movimientos que ya existían ese día; no se importan
+
+  @@unique([connectionId, uid])
+}
+
+/// Autorización iniciada y aún sin completar (protege el retorno con `state`).
+model BankAuthState {
+  state     String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  aspsp     String
+  createdAt DateTime @default(now())
 }

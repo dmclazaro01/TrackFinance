@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { auth } from "@/auth";
 import { loadPortfolio } from "@/lib/portfolio";
 import { recordSnapshot } from "@/lib/snapshots";
+import { syncUserBanksIfDue } from "@/lib/bankSync";
 import Dashboard from "@/components/Dashboard";
 import { SignOutButton } from "@/components/SignOutButton";
 
@@ -20,6 +21,10 @@ export default async function DashboardPage() {
       (e) => console.warn("[snapshots] no se pudo guardar:", e),
     ),
   );
+
+  // Bancos: si toca (respetando el límite de consultas del banco), sincroniza tras
+  // enviar la página; el resultado se ve en la siguiente carga.
+  after(() => syncUserBanksIfDue(userId).catch((e) => console.warn("[bank] sincronización automática:", e)));
 
   return (
     <Dashboard
