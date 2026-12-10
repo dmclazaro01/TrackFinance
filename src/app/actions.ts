@@ -10,6 +10,7 @@ import {
   localDateKey,
   computeTransfer,
   computeSale,
+  computeBuy,
   SALE_KIND,
   toDcaPauses,
   activeDcaPause,
@@ -332,6 +333,88 @@ export async function transferHolding(formData: FormData): Promise<SaveResult> {
 
   revalidatePath("/dashboard");
   if (data.commission > 0) revalidatePath("/dashboard/movimientos");
+}
+
+// ── Aportación puntual a una inversión existente ─────────
+
+const buySchema = z.object({
+  id: z.string().min(1),
+  mode: z.enum(["eur", "units"]),
+  amount: z.number().positive(),
+  price: z.number().positive(),
+  accountId: z.string().nullable(),
+  buyDate: z.date(),
+});
+
+/**
+ * Suma una compra puntual (sin DCA) a una inversión que ya existe: sube la
+ * cantidad manual y recalcula el precio medio ponderado. Si se elige cuenta,
+ * se anota la salida de dinero como movimiento «Inversiones» (no es gasto);
+ * si no, solo cambia la posición (útil si el banco ya sincroniza ese cargo).
+ */
+export async function buyHolding(formData: FormData): Promise<SaveResult> {
+  const userId = await requireUser();
+  const parsed = buySchema.safeParse({
+    id: str(formData.get("id")),
+    mode: str(formData.get("mode")) === "eur" ? "eur" : "units",
+    amount: num(formData.get("amount")),
+    price: num(formData.get("price")),
+    accountId: str(formData.get("accountId")) || null,
+    buyDate: parseDate(formData.get("buyDate")) ?? new Date(),
+  });
+  if (!parsed.success) return zodError(parsed.error);
+  const data = parsed.data;
+
+  const holding = await prisma.holding.findFirst({ where: { id: data.id, userId } });
+  if (!holding) return { error: "Inversión no encontrada." };
+
+  let account: { id: string; currency: string } | null = null;
+  if (data.accountId) {
+    account = await prisma.cashAccount.findFirst({
+      where: { id: data.accountId, userId },
+      select: { id: true, currency: true },
+    });
+    if (!account) return { error: "Cuenta no válida." };
+  }
+
+  const buy = computeBuy({
+    mode: data.mode,
+    amount: data.amount,
+    price: data.price,
+    quantity: holding.quantity,
+    avgBuyPrice: holding.avgBuyPrice,
+  });
+  if (!buy.ok) return { error: buy.error };
+
+  const units = Math.round(buy.unitsIn * 1e6) / 1e6;
+  // El saldo de la cuenta está en su propia divisa: se convierte el coste.
+  const rate = account ? await getFxRate(holding.currency, account.currency) : 1;
+
+  await prisma.$transaction(async (tx) => {
+    await tx.holding.update({
+      where: { id: holding.id },
+      data: { quantity: buy.quantity, avgBuyPrice: buy.avgBuyPrice },
+    });
+    if (account) {
+      await tx.transaction.create({
+        data: {
+          userId,
+          type: "EXPENSE",
+          kind: "Inversiones",
+          amount: buy.cost * rate,
+          currency: account.currency,
+          date: data.buyDate,
+          category: `Aportación ${holding.symbol}`,
+          description: `Compra ${units} part. × ${data.price} ${holding.currency}`,
+          accountId: account.id,
+          cashback: 0,
+        },
+      });
+    }
+  });
+
+  revalidatePath("/dashboard");
+  if (account) revalidatePath("/dashboard/movimientos");
 }
 
 // ── Holding sale (partial / full) ────────────────────────

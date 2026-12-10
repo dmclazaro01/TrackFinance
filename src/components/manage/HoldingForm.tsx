@@ -4,8 +4,9 @@ import { useState } from "react";
 import { addHolding, updateHolding } from "@/app/actions";
 import { Modal, SubmitButton, useFormAction, FormError } from "@/components/ui";
 import { activeDcaPause, localDateKey } from "@/lib/calc";
-import type { EnrichedHolding } from "@/lib/calc";
+import type { EnrichedHolding, CashInput } from "@/lib/calc";
 import { Field, EditIcon } from "./shared";
+import { BuyForm } from "./BuyForm";
 
 type SearchResult = {
   symbol: string;
@@ -262,15 +263,53 @@ function HoldingForm({
   );
 }
 
-export function AddHoldingButton() {
+/** Alta de inversión. Si ya hay posiciones, el modal ofrece dos pestañas:
+ *  una inversión nueva o una aportación puntual a una existente (desplegable). */
+export function AddHoldingButton({
+  holdings = [],
+  accounts = [],
+}: {
+  holdings?: EnrichedHolding[];
+  accounts?: CashInput[];
+}) {
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<"new" | "existing">("new");
+  const canTopUp = holdings.length > 0;
+  const close = () => {
+    setOpen(false);
+    setTab("new");
+  };
   return (
     <>
       <button className="btn btn-primary text-sm" onClick={() => setOpen(true)}>
         + Añadir inversión
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} title="Añadir inversión">
-        <HoldingForm onDone={() => setOpen(false)} />
+      <Modal open={open} onClose={close} title="Añadir inversión">
+        {canTopUp && (
+          <div className="flex gap-2 mb-4" role="group" aria-label="Qué quieres añadir">
+            <button
+              type="button"
+              aria-pressed={tab === "new"}
+              className={`btn text-sm flex-1 ${tab === "new" ? "btn-primary" : "btn-ghost"}`}
+              onClick={() => setTab("new")}
+            >
+              Inversión nueva
+            </button>
+            <button
+              type="button"
+              aria-pressed={tab === "existing"}
+              className={`btn text-sm flex-1 ${tab === "existing" ? "btn-primary" : "btn-ghost"}`}
+              onClick={() => setTab("existing")}
+            >
+              Aportación a una que ya tengo
+            </button>
+          </div>
+        )}
+        {canTopUp && tab === "existing" ? (
+          <BuyForm holdings={holdings} accounts={accounts} onDone={close} />
+        ) : (
+          <HoldingForm onDone={close} />
+        )}
       </Modal>
     </>
   );

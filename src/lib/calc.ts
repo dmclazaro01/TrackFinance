@@ -753,6 +753,42 @@ export function computeTransfer(input: TransferComputeInput): TransferComputeRes
   };
 }
 
+// ── Aportación puntual a una posición existente ──────────
+
+export type BuyComputeInput = {
+  mode: "eur" | "units";
+  amount: number; // € aportados (modo eur) o participaciones compradas (modo units)
+  price: number; // precio de compra por participación (divisa del fondo)
+  quantity: number; // participaciones manuales actuales (base; sin DCA)
+  avgBuyPrice: number; // precio medio de compra actual
+};
+
+export type BuyComputeResult =
+  | {
+      ok: true;
+      unitsIn: number; // participaciones compradas
+      cost: number; // unitsIn × precio (lo que sale de la cuenta, en divisa del fondo)
+      quantity: number; // participaciones manuales tras la compra
+      avgBuyPrice: number; // nuevo precio medio ponderado
+    }
+  | { ok: false; error: string };
+
+/** Suma una compra puntual a la posición manual: cantidad + comprada y precio
+ *  medio ponderado por coste. No toca el DCA (se calcula aparte). */
+export function computeBuy(input: BuyComputeInput): BuyComputeResult {
+  const { mode, amount, price, quantity, avgBuyPrice } = input;
+  if (!(amount > 0)) return { ok: false, error: "La cantidad debe ser mayor que 0." };
+  if (!(price > 0)) return { ok: false, error: "El precio debe ser mayor que 0." };
+
+  const unitsIn = mode === "eur" ? amount / price : amount;
+  if (!(unitsIn > 0)) return { ok: false, error: "La cantidad resultante es 0." };
+
+  const cost = unitsIn * price;
+  const newQty = quantity + unitsIn;
+  const newAvg = quantity > 0 ? (quantity * avgBuyPrice + cost) / newQty : price;
+  return { ok: true, unitsIn, cost, quantity: newQty, avgBuyPrice: newAvg };
+}
+
 // ── Venta de una posición ────────────────────────────────
 
 export type SaleComputeInput = {

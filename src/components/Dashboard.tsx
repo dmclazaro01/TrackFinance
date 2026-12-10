@@ -297,7 +297,7 @@ export default function Dashboard({
             <div className="flex items-center gap-2">
               <SellHoldingButton holdings={holdings} accounts={cash} />
               <TransferHoldingButton holdings={holdings} accounts={cash} />
-              <AddHoldingButton />
+              <AddHoldingButton holdings={holdings} accounts={cash} />
             </div>
           </div>
           {stalePrices && stalePrices.length > 0 && (
