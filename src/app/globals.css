@@ -53,9 +53,11 @@
   --foreground: oklch(26% 0.02 260);
   --muted: oklch(47% 0.02 260);
 
-  --accent: oklch(62% 0.15 58);
-  --accent-strong: oklch(54% 0.15 54);
-  --accent-2: oklch(58% 0.13 40);
+  /* Acento oscurecido para cumplir 4,5:1 como texto y con texto blanco encima (WCAG 1.4.3):
+     52 % da ≥5,0:1 sobre fondo, superficie y superficie-2. */
+  --accent: oklch(52% 0.15 58);
+  --accent-strong: oklch(45% 0.15 54);
+  --accent-2: oklch(52% 0.13 40);
   --on-accent: oklch(99% 0.01 90);
 
   --positive: oklch(52% 0.16 152);
