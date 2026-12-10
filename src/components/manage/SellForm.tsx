@@ -108,6 +108,7 @@ function SellForm({
       <div className="col-span-2 flex gap-2">
         <button
           type="button"
+          aria-pressed={mode === "units"}
           className={`btn text-sm flex-1 ${mode === "units" ? "btn-primary" : "btn-ghost"}`}
           onClick={() => setMode("units")}
         >
@@ -115,6 +116,7 @@ function SellForm({
         </button>
         <button
           type="button"
+          aria-pressed={mode === "eur"}
           className={`btn text-sm flex-1 ${mode === "eur" ? "btn-primary" : "btn-ghost"}`}
           onClick={() => setMode("eur")}
         >

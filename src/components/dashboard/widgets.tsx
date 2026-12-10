@@ -15,7 +15,7 @@ const DELETE_CONFIRM_LABEL: Record<string, string> = {
   propertyReference: "esta referencia de valoración (la tasación se recalculará)",
 };
 
-export function DeleteButton({ id, kind }: { id: string; kind: string }) {
+export function DeleteButton({ id, kind, name }: { id: string; kind: string; name?: string }) {
   const [confirming, setConfirming] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const label = DELETE_CONFIRM_LABEL[kind] ?? "este elemento";
@@ -29,8 +29,8 @@ export function DeleteButton({ id, kind }: { id: string; kind: string }) {
           type="button"
           onClick={() => setConfirming(true)}
           className="text-muted hover:text-[var(--negative)] px-1.5 inline-flex"
-          aria-label="Eliminar"
-          title="Eliminar"
+          aria-label={name ? `Eliminar ${name}` : "Eliminar"}
+          title={name ? `Eliminar ${name}` : "Eliminar"}
         >
           <TrashIcon />
         </button>
@@ -40,7 +40,7 @@ export function DeleteButton({ id, kind }: { id: string; kind: string }) {
         title="Eliminar"
         message={
           <>
-            ¿Eliminar {label}? Esta acción no se puede deshacer.
+            ¿Eliminar {name ? <strong>{name}</strong> : label}? Esta acción no se puede deshacer.
           </>
         }
         onCancel={() => setConfirming(false)}

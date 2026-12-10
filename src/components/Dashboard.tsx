@@ -333,7 +333,7 @@ export default function Dashboard({
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <EditHoldingButton holding={h} />
-                      <DeleteButton id={h.id} kind="holding" />
+                      <DeleteButton id={h.id} kind="holding" name={h.name} />
                     </div>
                   </div>
                   {h.dcaAmount > 0 && <DcaBadge h={h} c={c} className="mt-2" />}
@@ -422,7 +422,7 @@ export default function Dashboard({
                       <td className="py-3 pl-3 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <EditHoldingButton holding={h} />
-                          <DeleteButton id={h.id} kind="holding" />
+                          <DeleteButton id={h.id} kind="holding" name={h.name} />
                         </div>
                       </td>
                     </tr>
@@ -457,7 +457,7 @@ export default function Dashboard({
                       <div className="font-medium">{p.name}</div>
                       <div className="flex items-center gap-1">
                         <EditPropertyButton property={p} accounts={cash} />
-                        <DeleteButton id={p.id} kind="property" />
+                        <DeleteButton id={p.id} kind="property" name={p.name} />
                       </div>
                     </div>
                     <div className="text-2xl font-bold mt-1">{c(value)}</div>
@@ -598,7 +598,7 @@ export default function Dashboard({
                           {fmtCurrency(eff.effectiveBalance, a.currency)}
                         </span>
                         <EditCashButton cash={a} effectiveBalance={eff.effectiveBalance} />
-                        <DeleteButton id={a.id} kind="cash" />
+                        <DeleteButton id={a.id} kind="cash" name={a.name} />
                       </div>
                     </li>
                   );
@@ -634,7 +634,7 @@ export default function Dashboard({
                         {c(ds.balance)}
                       </span>
                       <EditDebtButton debt={d} accounts={cash} />
-                      <DeleteButton id={d.id} kind="debt" />
+                      <DeleteButton id={d.id} kind="debt" name={d.name} />
                     </div>
                   </li>
                   );
@@ -727,7 +727,7 @@ export default function Dashboard({
                       </div>
                       <div className="flex items-center gap-1">
                         <EditTransactionButton transaction={t} accounts={cash} />
-                        <DeleteButton id={t.id} kind="transaction" />
+                        <DeleteButton id={t.id} kind="transaction" name={`movimiento: ${t.description || t.category || "sin concepto"}`} />
                       </div>
                     </div>
                   </li>
@@ -780,7 +780,7 @@ export default function Dashboard({
                         <td className="py-2.5 pl-3 text-right">
                           <div className="flex items-center justify-end gap-1">
                             <EditTransactionButton transaction={t} accounts={cash} />
-                            <DeleteButton id={t.id} kind="transaction" />
+                            <DeleteButton id={t.id} kind="transaction" name={`movimiento: ${t.description || t.category || "sin concepto"}`} />
                           </div>
                         </td>
                       </tr>
@@ -821,7 +821,7 @@ export default function Dashboard({
                     </div>
                     <div className="flex items-center gap-1">
                       <EditInsuranceButton insurance={i} accounts={cash} />
-                      <DeleteButton id={i.id} kind="insurance" />
+                      <DeleteButton id={i.id} kind="insurance" name={i.name} />
                     </div>
                   </div>
                   <div className="mt-3 space-y-1 text-sm">

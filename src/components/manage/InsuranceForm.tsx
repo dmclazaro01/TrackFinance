@@ -153,7 +153,7 @@ export function EditInsuranceButton({
       <button
         className="text-muted hover:text-[var(--accent)] text-sm px-1"
         onClick={() => setOpen(true)}
-        aria-label="Editar seguro"
+        aria-label={`Editar ${insurance.name}`}
       >
         <EditIcon />
       </button>

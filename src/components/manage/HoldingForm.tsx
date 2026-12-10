@@ -322,7 +322,7 @@ export function EditHoldingButton({ holding }: { holding: EnrichedHolding }) {
       <button
         className="text-muted hover:text-[var(--accent)] text-sm px-1"
         onClick={() => setOpen(true)}
-        aria-label="Editar inversión"
+        aria-label={`Editar ${holding.name}`}
       >
         <EditIcon />
       </button>

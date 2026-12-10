@@ -123,7 +123,7 @@ export function EditCashButton({
       <button
         className="text-muted hover:text-[var(--accent)] text-sm px-1"
         onClick={() => setOpen(true)}
-        aria-label="Editar cuenta"
+        aria-label={`Editar ${cash.name}`}
       >
         <EditIcon />
       </button>

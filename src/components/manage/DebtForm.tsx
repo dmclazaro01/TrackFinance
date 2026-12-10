@@ -102,7 +102,7 @@ export function EditDebtButton({
       <button
         className="text-muted hover:text-[var(--accent)] text-sm px-1"
         onClick={() => setOpen(true)}
-        aria-label="Editar deuda"
+        aria-label={`Editar ${debt.name}`}
       >
         <EditIcon />
       </button>

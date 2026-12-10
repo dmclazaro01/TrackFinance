@@ -171,7 +171,7 @@ export function PropertyReferencesButton({
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   <span className="tabular-nums">{c(r.value)}</span>
-                  <DeleteButton id={r.id} kind="propertyReference" />
+                  <DeleteButton id={r.id} kind="propertyReference" name={r.label || "referencia de valoración"} />
                 </div>
               </li>
             ))}

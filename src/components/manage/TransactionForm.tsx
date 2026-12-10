@@ -173,7 +173,7 @@ export function EditTransactionButton({
       <button
         className="text-muted hover:text-[var(--accent)] text-sm px-1"
         onClick={() => setOpen(true)}
-        aria-label="Editar movimiento"
+        aria-label={`Editar movimiento: ${transaction.description || transaction.category || "sin concepto"}`}
       >
         <EditIcon />
       </button>
