@@ -1,38 +1,25 @@
 import type { PortfolioSnapshot } from "@/lib/portfolio";
 import { accountTxDelta, cashEffective } from "@/lib/calc";
 
-/** Procedencia de una cifra. La forma la distingue sin depender del color:
- *  macizo = dato, rayado = estimación, hueco = desfasado. */
+/** Procedencia de una cifra. Una cifra sin etiqueta es un dato (fijado por ti o
+ *  en vivo); «estimado» se calcula a partir de otros datos; «desfasado» no
+ *  tiene cotización diaria. Va en texto, no en color. */
 export type Provenance = "verified" | "estimated" | "stale";
 
 const LABEL: Record<Provenance, string> = {
-  verified: "Dato verificado o en vivo",
-  estimated: "Estimado",
-  stale: "Desfasado",
+  verified: "Dato",
+  estimated: "estimado",
+  stale: "desfasado",
 };
 
-export function ThreadMark({ kind, why }: { kind: Provenance; /** Motivo: tooltip y lectores de pantalla. */ why?: string }) {
+/** Etiqueta junto a una cifra. Para un dato verificado no pinta nada. */
+export function Tag({ kind, why }: { kind: Provenance; /** Motivo: tooltip y lectores de pantalla. */ why?: string }) {
+  if (kind === "verified") return null;
   const text = why ? `${LABEL[kind]}: ${why}` : LABEL[kind];
-  return <span className="alt-mk" data-kind={kind} role="img" aria-label={text} title={text} />;
-}
-
-/** Muestra de procedencia con el color de una categoría (leyenda del hilo). */
-export function Swatch({ kind, color }: { kind: Provenance; color: string }) {
-  return <span className="alt-sw" data-kind={kind} style={{ "--c": color } as React.CSSProperties} aria-hidden="true" />;
-}
-
-export function MarkLegend() {
   return (
-    <div className="alt-legend" aria-label="Leyenda de marcas">
-      {(["verified", "estimated", "stale"] as Provenance[]).map((k) => (
-        <span key={k}>
-          <span className="alt-mk" data-kind={k} aria-hidden="true" style={{ margin: 0, height: 12 }} />
-          {k === "verified" && "dato verificado o en vivo"}
-          {k === "estimated" && "estimado: calculado a partir de otros datos"}
-          {k === "stale" && "desfasado: sin cotización diaria"}
-        </span>
-      ))}
-    </div>
+    <span className="lm-tag" data-kind={kind} title={text} aria-label={text}>
+      {LABEL[kind]}
+    </span>
   );
 }
 

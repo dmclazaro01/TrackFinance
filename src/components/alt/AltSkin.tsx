@@ -1,20 +1,27 @@
 import type { ReactNode } from "react";
-import { Hanken_Grotesk } from "next/font/google";
+import { JetBrains_Mono, Schibsted_Grotesk } from "next/font/google";
 import "./alt.css";
 
-// Una sola familia para toda la interfaz (cifras tabulares incluidas).
-const alt = Hanken_Grotesk({
-  variable: "--font-alt",
+// Reparto de taste-skill para una app fintech: Schibsted Grotesk para texto y
+// títulos (400, 500 en botones y etiquetas) y JetBrains Mono para las cifras.
+const text = Schibsted_Grotesk({
+  variable: "--font-lm",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500"],
+});
+const mono = JetBrains_Mono({
+  variable: "--font-lm-mono",
+  subsets: ["latin"],
+  weight: ["400", "500"],
 });
 
-/** Contenedor del aspecto «Serie Europa». Redefine los tokens dentro de sí
+/** Contenedor del aspecto «Libro mayor». Redefine los tokens dentro de sí
  *  mismo (ver alt.css); `data-skin` hace que las gráficas lean esos tokens. */
 export function AltSkin({ children }: { children: ReactNode }) {
   return (
-    <div data-skin="alt" className={`alt-root ${alt.variable}`}>
+    <div data-skin="alt" className={`alt-root ${text.variable} ${mono.variable}`}>
       {children}
     </div>
   );
 }
+

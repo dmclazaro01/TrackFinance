@@ -1,22 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import type { PortfolioSnapshot } from "@/lib/portfolio";
 import { activeDcaPause, fmtCurrency, fmtPct, type EnrichedHolding } from "@/lib/calc";
-import {
-  ArrowDownIcon,
-  BuildingIcon,
-  ChevronLeftIcon,
-  HomeIcon,
-  ListIcon,
-  MoreIcon,
-  RefreshIcon,
-  ShieldIcon,
-  TrendIcon,
-  UserIcon,
-  WalletIcon,
-} from "@/components/icons";
+import { ArrowDownIcon, RefreshIcon } from "@/components/icons";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { TYPE_LABEL } from "@/components/dashboard/labels";
 import { DeleteButton } from "@/components/dashboard/widgets";
@@ -27,7 +15,7 @@ import {
   TransferHoldingButton,
   AddTransactionButton,
 } from "@/components/Manage";
-import { MarkLegend, Swatch, ThreadMark, cashProvenance, netWorthProvenance, type Provenance } from "./marks";
+import { Tag, cashProvenance, netWorthProvenance, type Provenance } from "./marks";
 import { eur0 } from "./format";
 import { useLivePortfolio } from "./useLivePortfolio";
 import {
@@ -43,24 +31,53 @@ type Snap = { day: string; netWorth: number; investments: number; investmentCost
 
 const PortfolioHistoryChart = dynamic(
   () => import("@/components/PortfolioHistoryChart").then((m) => m.PortfolioHistoryChart),
-  { ssr: false, loading: () => <div className="h-72 rounded-sm" style={{ background: "var(--surface-2)" }} aria-busy="true" /> },
+  { ssr: false, loading: () => <div className="h-72 rounded-sm" style={{ background: "var(--ground-alt)" }} aria-busy="true" /> },
 );
 
 const NAV = [
-  { id: "resumen", label: "Resumen", icon: HomeIcon },
-  { id: "inversiones", label: "Inversiones", icon: TrendIcon },
-  { id: "inmuebles", label: "Inmuebles", icon: BuildingIcon },
-  { id: "cuentas", label: "Cuentas", icon: WalletIcon },
-  { id: "movimientos", label: "Movimientos", icon: ListIcon },
-  { id: "seguros", label: "Seguros", icon: ShieldIcon },
-  { id: "perfil", label: "Nómina", icon: UserIcon },
+  { id: "resumen", label: "Resumen" },
+  { id: "inversiones", label: "Inversiones" },
+  { id: "inmuebles", label: "Inmuebles" },
+  { id: "cuentas", label: "Cuentas" },
+  { id: "movimientos", label: "Movimientos" },
+  { id: "seguros", label: "Seguros" },
+  { id: "perfil", label: "Nómina" },
 ] as const;
-/** En móvil: las tres tareas más frecuentes (PRODUCT.md) + Resumen, y el resto en «Más». */
-const TABS = ["resumen", "inversiones", "movimientos", "cuentas"] as const;
-const MORE = ["inmuebles", "seguros", "perfil"] as const;
-const navItem = (id: string) => NAV.find((n) => n.id === id)!;
 
-/** Sección visible en pantalla, para marcar el carril (aria-current). */
+/**
+ * La cifra cuenta desde 0 al cargar y, cuando llegan precios nuevos, se desliza hasta el valor
+ * nuevo. Vive en su propio componente para que solo se repinte ella a 60 fps, no todo el panel.
+ */
+function CountFig({ value, format }: { value: number; format: (v: number) => string }) {
+  const [shown, setShown] = useState<number | null>(null);
+  const shownRef = useRef(value);
+  const started = useRef(false);
+  useLayoutEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const first = !started.current;
+    if (first) {
+      started.current = true;
+      shownRef.current = 0;
+    }
+    const from = shownRef.current;
+    const ms = first ? 1200 : 600;
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - t0) / ms);
+      const v = from + (value - from) * (1 - Math.pow(1 - p, 4));
+      shownRef.current = v;
+      setShown(v);
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  // `shown` es null hasta que arranca la animación (y siempre con movimiento reducido): se pinta el valor real.
+  return <>{format(shown ?? value)}</>;
+}
+
+/** Sección visible en pantalla, para marcar el enlace activo (aria-current). */
 function useActiveSection(ids: readonly string[]) {
   const [active, setActive] = useState<string>(ids[0]);
   useEffect(() => {
@@ -107,26 +124,26 @@ export default function AltDashboard({
   const np = useMemo(() => netWorthProvenance(data), [data]);
   const cashP = useMemo(() => cashProvenance(data), [data]);
   const currentHref = preview?.currentHref ?? "/dashboard";
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
 
   const hasAppraisal = data.properties.some((p) => p.autoValuation && p.appraisedValue != null);
   const hasDca = holdings.some((h) => h.dcaInvested > 0);
   const staleCount = stalePrices.length;
-  // Composición del activo: lo que dibuja el hilo y lo que cuenta la leyenda.
-  const assets: {
-    key: string;
-    label: string;
-    note: string;
-    value: number;
-    color: string;
-    kind: Provenance;
-    why: string;
-  }[] = [
+  // Las cuatro partidas del patrimonio: lo que dibuja la barra y lo que cuenta la fila.
+  const assets: { key: string; label: string; note: string; value: number; color: string; kind: Provenance; why: string }[] = [
     {
       key: "viv",
       label: "Vivienda",
-      note: `${data.properties.length} ${data.properties.length === 1 ? "inmueble" : "inmuebles"}${hasAppraisal ? " · tasación estimada" : ""}`,
+      note: `${data.properties.length} ${data.properties.length === 1 ? "inmueble" : "inmuebles"}`,
       value: summary.realEstate,
-      color: "var(--viv)",
+      color: "var(--foreground)",
       kind: hasAppraisal ? "estimated" : "verified",
       why: hasAppraisal ? "tasación calculada con el Catastro, el MIVAU y tus referencias" : "valor fijado por ti",
     },
@@ -135,7 +152,7 @@ export default function AltDashboard({
       label: "Inversiones",
       note: `${holdings.length} ${holdings.length === 1 ? "posición" : "posiciones"}${staleCount > 0 ? ` · ${staleCount} sin cotización` : ""}`,
       value: summary.investments,
-      color: "var(--inv)",
+      color: "var(--accent)",
       kind: staleCount > 0 ? "stale" : "verified",
       why: staleCount > 0 ? `${staleCount} sin cotización diaria` : "precios en vivo",
     },
@@ -144,18 +161,15 @@ export default function AltDashboard({
       label: "Efectivo",
       note: `${data.cash.length} ${data.cash.length === 1 ? "cuenta" : "cuentas"}${hasDca ? " · menos lo aportado por DCA" : ""}`,
       value: summary.cash,
-      color: "var(--efe)",
+      color: "var(--muted)",
       kind: cashP.kind,
       why: cashP.why,
     },
   ];
-  const threadParts = assets.filter((a) => a.value > 0);
-  const totalAssets = threadParts.reduce((s, a) => s + a.value, 0) || 1;
-  const threadLabel =
-    "Composición del activo: " +
-    threadParts
-      .map((a) => `${a.label} ${Math.round((a.value / totalAssets) * 100)} % (${a.kind === "verified" ? "dato" : a.kind === "estimated" ? "estimado" : "desfasado"})`)
-      .join(", ");
+  const barParts = assets.filter((a) => a.value > 0);
+  const totalAssets = barParts.reduce((s, a) => s + a.value, 0) || 1;
+  const barLabel =
+    "Composición del activo: " + barParts.map((a) => `${a.label} ${Math.round((a.value / totalAssets) * 100)} %`).join(", ");
 
   // Variación del patrimonio frente a la última foto del mes anterior (o decirlo).
   const monthDelta = monthBase ? summary.netWorth - monthBase.netWorth : null;
@@ -166,127 +180,140 @@ export default function AltDashboard({
   ].filter(Boolean) as string[];
 
   return (
-    <div className="alt-shell">
-      <aside className="alt-rail" aria-label="Navegación">
-        <div className="alt-brand">
-          Track<i>Finance</i>
+    <div className="lm-root">
+      <a href="#resumen" className="lm-skip">
+        Saltar al contenido
+      </a>
+      <header className="lm-bar">
+        <div className="lm-wrap">
+          <a href="#resumen" className="lm-brand">
+            TrackFinance
+          </a>
+          <nav className="lm-nav" aria-label="Secciones">
+            {NAV.map(({ id, label }) => (
+              <a key={id} href={`#${id}`} aria-current={active === id ? "true" : undefined}>
+                {label}
+              </a>
+            ))}
+          </nav>
+          <div className="lm-bar-acts">
+            <button
+              type="button"
+              className="btn btn-ghost lm-hide-xs"
+              onClick={refresh}
+              disabled={refreshing || !!preview}
+              title="Volver a pedir los precios"
+              aria-label="Actualizar precios"
+            >
+              <RefreshIcon size={16} />
+            </button>
+            <span className="lm-hide-xs">
+              <ThemeToggle />
+            </span>
+            <AddTransactionButton accounts={data.cash} />
+            {!preview && <span className="lm-hide-narrow">{signOutSlot}</span>}
+            <button type="button" className="btn btn-ghost lm-menu-btn" aria-expanded={menuOpen} aria-controls="lm-sheet" onClick={() => setMenuOpen((o) => !o)}>
+              {menuOpen ? "Cerrar" : "Menú"}
+            </button>
+          </div>
         </div>
-        <nav aria-label="Secciones">
-          {NAV.map(({ id, label, icon: Icon }) => (
-            <a key={id} href={`#${id}`} className="alt-link" aria-current={active === id ? "true" : undefined}>
-              <Icon /> {label}
+      </header>
+
+      {menuOpen && (
+        <nav id="lm-sheet" className="lm-sheet" aria-label="Secciones (menú)">
+          {NAV.map(({ id, label }) => (
+            <a key={id} href={`#${id}`} aria-current={active === id ? "true" : undefined} onClick={() => setMenuOpen(false)}>
+              {label}
             </a>
           ))}
-          <a href={currentHref} className="alt-link">
-            <ChevronLeftIcon /> Diseño actual
+          <a href={currentHref} onClick={() => setMenuOpen(false)}>
+            Ver diseño actual
           </a>
-        </nav>
-        <div className="alt-live" suppressHydrationWarning>
-          precios · {age}
-        </div>
-        {!preview && (
-          <div className="hidden lg:flex items-center gap-2 px-3 pb-1 text-sm" style={{ color: "var(--rail-muted)" }}>
-            <span className="truncate flex-1">{user.name ?? user.email}</span>
-            {signOutSlot}
+          <div className="lm-sheet-tools">
+            <ThemeToggle />
+            <button type="button" className="btn btn-ghost" onClick={refresh} disabled={refreshing || !!preview}>
+              <RefreshIcon size={16} />
+              {refreshing ? "Actualizando" : "Actualizar precios"}
+            </button>
           </div>
-        )}
-      </aside>
-
-      <main className="alt-main">
-        <section id="resumen" aria-label="Resumen" className="flex flex-col gap-4">
-          <header className="alt-hd">
-            <div>
-              <h1 suppressHydrationWarning>Resumen · {monthLabel()}</h1>
-              <p className="sub">
-                {preview
-                  ? "Vista previa con datos de ejemplo: los formularios no guardan nada aquí."
-                  : "Lo estimado se marca como tal: junto a cada cifra verás de dónde sale."}
-              </p>
-            </div>
-            <div className="alt-acts">
-              <ThemeToggle />
-              <button
-                className="btn btn-ghost text-sm"
-                onClick={refresh}
-                disabled={refreshing || !!preview}
-                title="Volver a pedir los precios"
-                aria-label="Actualizar precios"
-              >
-                <RefreshIcon size={16} />
-                <span className="alt-hide-narrow">{refreshing ? "Actualizando…" : "Actualizar precios"}</span>
-              </button>
-              <SellHoldingButton holdings={holdings} accounts={data.cash} />
-              <AddTransactionButton accounts={data.cash} />
-              {!preview && <div className="lg:hidden">{signOutSlot}</div>}
-            </div>
-          </header>
-
-          {staleCount > 0 && (
-            <div className="alt-alert" role="status">
-              <span>
-                Sin cotización diaria para <strong>{stalePrices.join(", ")}</strong>: se valoran a su último precio hasta que el mercado
-                responda.
-              </span>
+          {!preview && (
+            <div className="flex items-center gap-3" style={{ paddingTop: 24 }}>
+              <span className="lm-small lm-muted truncate flex-1">{user.name ?? user.email}</span>
+              {signOutSlot}
             </div>
           )}
+        </nav>
+      )}
 
-          <div className="alt-nw">
-            <div className="alt-thread" role="img" aria-label={threadLabel}>
-              {threadParts.map((a) => (
-                <i key={a.key} data-kind={a.kind} style={{ flexGrow: a.value, "--c": a.color } as React.CSSProperties} title={`${a.label}: ${a.why}`} />
+      <main>
+        <section id="resumen" aria-label="Resumen" className="lm-hero">
+          <div className="lm-wrap">
+            <h1 className="lm-enter">
+              Patrimonio neto <span suppressHydrationWarning>· {monthLabel()}</span>
+            </h1>
+            <p className="lm-fig lm-enter" suppressHydrationWarning>
+              <CountFig value={summary.netWorth} format={c} />
+            </p>
+            <p className="lm-delta lm-enter">
+              {monthDelta != null && monthBase ? (
+                <>
+                  <span className={monthDelta >= 0 ? "text-positive" : "text-negative"}>
+                    {monthDelta >= 0 ? "+" : "−"}
+                    {c(Math.abs(monthDelta))}
+                  </span>{" "}
+                  <span>desde el {dayLabel(monthBase.day)}</span>
+                </>
+              ) : (
+                <span>Aún no hay foto del mes anterior con la que comparar.</span>
+              )}
+              <span className="lm-hero-sub" style={{ display: "block", fontSize: 16, lineHeight: "24px" }}>
+                {summary.dayChange >= 0 ? "+" : "−"}
+                {fmtCurrency(Math.abs(summary.dayChange), base)} hoy en inversiones · precios {age}
+                {preview ? " · datos de ejemplo: los formularios no guardan nada aquí" : ""}
+              </span>
+            </p>
+
+            {staleCount > 0 && (
+              <p className="lm-alert" role="status">
+                Sin cotización diaria para <strong className="lm-strong">{stalePrices.join(", ")}</strong>: se valoran a su último precio hasta que el
+                mercado responda.
+              </p>
+            )}
+
+            <div className="lm-comp" role="img" aria-label={barLabel}>
+              {barParts.map((a, i) => (
+                <i key={a.key} style={{ flexGrow: a.value, "--c": a.color, "--i": i } as CSSProperties} title={`${a.label}: ${a.why}`} />
               ))}
             </div>
-            <div className="alt-nw-main">
-              <div>
-                <div className="alt-lbl">Patrimonio neto</div>
-                <div className="alt-fig">{c(summary.netWorth)}</div>
-                {monthDelta != null && monthBase ? (
-                  <div className={`alt-delta ${monthDelta >= 0 ? "text-positive" : "text-negative"}`}>
-                    {monthDelta >= 0 ? "+" : "−"}
-                    {c(Math.abs(monthDelta))} <span>desde el {dayLabel(monthBase.day)}</span>
-                  </div>
-                ) : (
-                  <div className="alt-delta">
-                    <span>Aún no hay foto del mes anterior con la que comparar.</span>
-                  </div>
-                )}
-                <div className="alt-note" style={{ marginTop: 4 }}>
-                  {summary.dayChange >= 0 ? "+" : "−"}
-                  {fmtCurrency(Math.abs(summary.dayChange), base)} hoy en inversiones
+            <dl className="lm-parts">
+              {assets.map((a) => (
+                <div key={a.key} style={{ "--c": a.color } as CSSProperties}>
+                  <dt>{a.label}</dt>
+                  <dd>
+                    {c(a.value)}
+                    <Tag kind={a.kind} why={a.why} />
+                    <small>{a.note}</small>
+                  </dd>
                 </div>
-                <p className="alt-note alt-why">
-                  {np.kind === "verified" ? "Todo sale de saldos y cotizaciones." : "Cifra no cerrada: las marcas indican qué parte es estimada o desfasada."}
-                </p>
+              ))}
+              <div style={{ "--c": "var(--negative)" } as CSSProperties}>
+                <dt>Pasivo</dt>
+                <dd>
+                  −{c(summary.liabilities)}
+                  <small>Hipoteca y deudas</small>
+                </dd>
               </div>
-              <div>
-                {assets.map((a) => (
-                  <div key={a.key} className="alt-lrow">
-                    <Swatch kind={a.kind} color={a.color} />
-                    <div className="min-w-0">
-                      <div className="nm">{a.label}</div>
-                      <div className="alt-note">{a.note}</div>
-                    </div>
-                    <b>{c(a.value)}</b>
-                  </div>
-                ))}
-                <div className="alt-lrow">
-                  <Swatch kind="estimated" color="var(--pas)" />
-                  <div className="min-w-0">
-                    <div className="nm">Pasivo</div>
-                    <div className="alt-note">Hipoteca y deudas</div>
-                  </div>
-                  <b>−{c(summary.liabilities)}</b>
-                </div>
-              </div>
-            </div>
-            <div className="alt-nw-foot">
-              <MarkLegend />
-              <p className="alt-src">Procedencia · {sources.join(" · ")}</p>
-            </div>
-          </div>
+            </dl>
 
-          <div className="alt-panel alt-evo">
-            <PortfolioHistoryChart base={base} bare presetPerf={previewSeries?.perf} presetSnaps={previewSeries?.snaps} />
+            <p className="lm-src">
+              {np.kind === "verified" ? "Todo sale de saldos y cotizaciones. " : "Cifra no cerrada: «estimado» se calcula a partir de otros datos y «desfasado» no tiene cotización diaria. "}
+              Procedencia: {sources.join(" · ")}.
+            </p>
+
+            <div className="lm-evo">
+              <h2>Evolución</h2>
+              <PortfolioHistoryChart base={base} bare presetPerf={previewSeries?.perf} presetSnaps={previewSeries?.snaps} />
+            </div>
           </div>
         </section>
 
@@ -296,60 +323,14 @@ export default function AltDashboard({
         <MovementsSection data={data} />
         <InsuranceSection data={data} />
         <ProfileSection data={data} />
-
-        <p className="alt-foot" suppressHydrationWarning>
-          Última actualización {new Date(data.updatedAt).toLocaleTimeString("es-ES")} · Datos vía Yahoo Finance y Ministerio de
-          Vivienda · No constituye asesoramiento financiero.
-        </p>
       </main>
 
-      <nav className="alt-tabbar" aria-label="Secciones (móvil)">
-        {TABS.map((id) => {
-          const { label, icon: Icon } = navItem(id);
-          return (
-            <a key={id} href={`#${id}`} aria-current={active === id ? "true" : undefined}>
-              <Icon size={20} />
-              {label}
-            </a>
-          );
-        })}
-        <MoreMenu active={active} currentHref={currentHref} />
-      </nav>
-    </div>
-  );
-}
-
-/** «Más»: las secciones menos frecuentes y el enlace al diseño actual. */
-function MoreMenu({ active, currentHref }: { active: string; currentHref: string }) {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
-  const inMore = (MORE as readonly string[]).includes(active);
-  return (
-    <div className="alt-more">
-      <button type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((o) => !o)} data-current={inMore ? "true" : undefined}>
-        <MoreIcon size={20} />
-        Más
-      </button>
-      {open && (
-        <div className="alt-more-menu" role="menu">
-          {MORE.map((id) => {
-            const { label, icon: Icon } = navItem(id);
-            return (
-              <a key={id} href={`#${id}`} role="menuitem" onClick={() => setOpen(false)}>
-                <Icon /> {label}
-              </a>
-            );
-          })}
-          <a href={currentHref} role="menuitem">
-            <ChevronLeftIcon /> Diseño actual
-          </a>
+      <footer className="lm-foot">
+        <div className="lm-wrap" suppressHydrationWarning>
+          Última actualización {new Date(data.updatedAt).toLocaleTimeString("es-ES")} · Datos vía Yahoo Finance y Ministerio de Vivienda · No es
+          asesoramiento financiero.
         </div>
-      )}
+      </footer>
     </div>
   );
 }
@@ -380,90 +361,95 @@ function PositionsSection({ data }: { data: PortfolioSnapshot }) {
     [holdings, sort],
   );
   return (
-    <section id="inversiones" aria-labelledby="h-inversiones" style={{ "--cat": "var(--inv)" } as React.CSSProperties}>
-      <div className="alt-sec-h">
-        <div>
-          <h2 id="h-inversiones">Inversiones</h2>
-          <p>Acciones, fondos y cripto con precios en vivo. La barra es el peso de cada posición en el total invertido.</p>
-        </div>
-        <div className="alt-acts">
-          <SellHoldingButton holdings={holdings} accounts={cash} />
-          <TransferHoldingButton holdings={holdings} accounts={cash} />
-          <AddHoldingButton />
-        </div>
-      </div>
-      {holdings.length === 0 ? (
-        <div className="alt-empty">Aún no has añadido inversiones. Busca por ISIN o ticker para empezar.</div>
-      ) : (
-        <div className="alt-flat">
-          <div className="alt-hrow alt-pos alt-pos-h" aria-hidden="true">
-            <span>Posición</span>
-            <span style={{ textAlign: "right" }}>Part.</span>
-            <span>Peso</span>
-            <span style={{ textAlign: "right" }}>
-              <button type="button" className="alt-sort" aria-pressed={sort === "value"} onClick={() => setSort("value")}>
-                Valor <ArrowDownIcon size={12} />
-              </button>
-            </span>
-            <span style={{ textAlign: "right" }}>
-              <button type="button" className="alt-sort" aria-pressed={sort === "pl"} onClick={() => setSort("pl")}>
-                Rentab. <ArrowDownIcon size={12} />
-              </button>
-            </span>
-            <span />
+    <section id="inversiones" aria-labelledby="h-inversiones" className="lm-sec lm-inv">
+      <div className="lm-wrap">
+        <div className="lm-sec-h">
+          <div>
+            <h2 id="h-inversiones">Inversiones</h2>
+            <p>Acciones, fondos y cripto con precios en vivo. La barra es el peso de cada posición en el total invertido.</p>
           </div>
-          <div className="sr-only" role="group" aria-label="Ordenar posiciones">
-            <button type="button" onClick={() => setSort("value")}>Ordenar por valor</button>
-            <button type="button" onClick={() => setSort("pl")}>Ordenar por rentabilidad</button>
+          <div className="lm-acts">
+            <SellHoldingButton holdings={holdings} accounts={cash} />
+            <TransferHoldingButton holdings={holdings} accounts={cash} />
+            <AddHoldingButton holdings={holdings} accounts={cash} />
           </div>
-          <ul className="alt-list">
-            {rows.map((h) => {
-              const dca = dcaLine(h, c);
-              const share = (h.marketValueBase / total) * 100;
-              return (
-                <li key={h.id} className="alt-row alt-pos" data-off={dca?.off ? "true" : undefined}>
-                  <div className="c-name">
-                    <b>{h.name}</b>
-                    <div className="alt-note">
-                      {TYPE_LABEL[h.type] ?? h.type} · {h.isin ?? h.symbol}
-                      {!h.live && " · sin cotización diaria, valorada a su último precio"}
-                    </div>
-                    {dca && (
-                      <div className="alt-note">
-                        {dca.off ? (
-                          <>
-                            <span className="alt-off">DCA en pausa</span> {dca.text}
-                          </>
-                        ) : (
-                          dca.text
-                        )}
+        </div>
+        {holdings.length === 0 ? (
+          <div className="lm-empty">Aún no has añadido inversiones. Busca por ISIN o ticker para empezar.</div>
+        ) : (
+          <div>
+            {/* Tabla real; los roles ARIA explícitos mantienen la semántica aunque el CSS cambie el display. */}
+            <table className="lm-list" role="table" aria-label="Posiciones">
+              <thead role="rowgroup">
+                <tr className="lm-head lm-pos" role="row">
+                  <th scope="col" role="columnheader" className="lm-th-plain">Posición</th>
+                  <th scope="col" role="columnheader" className="lm-th-plain" style={{ textAlign: "right" }}>Participaciones</th>
+                  <th scope="col" role="columnheader" className="lm-th-plain">Peso</th>
+                  <th scope="col" role="columnheader" aria-sort={sort === "value" ? "descending" : "none"} style={{ textAlign: "right" }}>
+                    <button type="button" className="lm-sort" aria-pressed={sort === "value"} onClick={() => setSort("value")}>
+                      Valor <ArrowDownIcon size={12} />
+                    </button>
+                  </th>
+                  <th scope="col" role="columnheader" aria-sort={sort === "pl" ? "descending" : "none"} style={{ textAlign: "right" }}>
+                    <button type="button" className="lm-sort" aria-pressed={sort === "pl"} onClick={() => setSort("pl")}>
+                      Rentabilidad <ArrowDownIcon size={12} />
+                    </button>
+                  </th>
+                  <th scope="col" role="columnheader" className="lm-th-plain">
+                    <span className="sr-only">Acciones</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+              {rows.map((h) => {
+                const dca = dcaLine(h, c);
+                const share = (h.marketValueBase / total) * 100;
+                return (
+                  <tr key={h.id} role="row" className="lm-row lm-pos" data-off={dca?.off ? "true" : undefined}>
+                    <td role="cell" className="c-name">
+                      <b>{h.name}</b>
+                      <div className="lm-note">
+                        {TYPE_LABEL[h.type] ?? h.type} · {h.isin ?? h.symbol}
+                        {!h.live && " · sin cotización diaria, valorada a su último precio"}
                       </div>
-                    )}
-                  </div>
-                  <span className="c-part c-num">{h.quantity.toLocaleString("es-ES", { maximumFractionDigits: 2 })}</span>
-                  <div className="c-bar">
-                    <div className="alt-wbar" role="img" aria-label={`${share.toFixed(1)} % del total invertido`}>
-                      <i style={{ width: `${Math.min(100, share)}%` }} />
-                    </div>
-                  </div>
-                  <span className="c-value c-num">
-                    <ThreadMark kind={h.live ? "verified" : "stale"} why={h.live ? "precio en vivo" : "sin cotización diaria"} />
-                    {c(h.marketValueBase)}
-                  </span>
-                  <span className={`c-pl c-num ${h.plBase >= 0 ? "text-positive" : "text-negative"}`}>
-                    <span className="alt-only-narrow">{c(h.plBase)} · </span>
-                    {fmtPct(h.plPct)}
-                  </span>
-                  <span className="c-act">
-                    <EditHoldingButton holding={h} />
-                    <DeleteButton id={h.id} kind="holding" />
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
+                      {dca && (
+                        <div className="lm-note">
+                          {dca.off ? (
+                            <>
+                              <span className="lm-off">DCA en pausa</span> {dca.text}
+                            </>
+                          ) : (
+                            dca.text
+                          )}
+                        </div>
+                      )}
+                    </td>
+                    <td role="cell" className="c-part c-num">{h.quantity.toLocaleString("es-ES", { maximumFractionDigits: 2 })}</td>
+                    <td role="cell" className="c-bar">
+                      <div className="lm-wbar" role="img" aria-label={`${share.toFixed(1)} % del total invertido`}>
+                        <i style={{ width: `${Math.min(100, share)}%` }} />
+                      </div>
+                    </td>
+                    <td role="cell" className="c-value c-num">
+                      {c(h.marketValueBase)}
+                      <Tag kind={h.live ? "verified" : "stale"} why="sin cotización diaria" />
+                    </td>
+                    <td role="cell" className={`c-pl c-num ${h.plBase >= 0 ? "text-positive" : "text-negative"}`}>
+                      <span className="lm-only-narrow">{c(h.plBase)} · </span>
+                      {fmtPct(h.plPct)}
+                    </td>
+                    <td role="cell" className="c-act">
+                      <EditHoldingButton holding={h} />
+                      <DeleteButton id={h.id} kind="holding" name={h.name} />
+                    </td>
+                  </tr>
+                );
+              })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </section>
   );
 }
