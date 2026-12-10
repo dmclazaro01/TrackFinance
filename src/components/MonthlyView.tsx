@@ -320,9 +320,9 @@ export function MonthlyView({
                     <span>{cat}</span>
                     <span className="tabular-nums">{c(amt)}</span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-[var(--surface-2)] overflow-hidden">
+                  <div className="h-1.5 rounded-sm bg-[var(--surface-2)] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[var(--accent)]"
+                      className="h-full rounded-sm bg-[var(--accent)]"
                       style={{ width: `${(amt / maxCat) * 100}%` }}
                     />
                   </div>

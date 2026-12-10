@@ -121,7 +121,7 @@ function TransactionForm({
       </div>
 
       {showCashback && (
-        <label className="col-span-2 flex items-center gap-2 text-sm rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/40 p-3">
+        <label className="col-span-2 flex items-center gap-2 text-sm rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/40 p-3">
           <input
             name="applyCashback"
             type="checkbox"

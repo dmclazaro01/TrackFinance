@@ -158,7 +158,7 @@ export function PropertyReferencesButton({
         </p>
 
         {n > 0 && (
-          <ul className="mb-5 divide-y divide-[var(--border)] border border-[var(--border)] rounded-xl">
+          <ul className="mb-5 divide-y divide-[var(--border)] border border-[var(--border)] rounded-lg">
             {property.references.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                 <div className="min-w-0">

@@ -123,14 +123,14 @@ h3,
     /* Elevation by lightness (brighter surface = higher), not shadow. */
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 0.9rem;
+    border-radius: 8px;
   }
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    border-radius: 0.6rem;
+    border-radius: 6px;
     padding: 0.55rem 1rem;
     font-weight: 600;
     font-size: 0.875rem;
@@ -160,7 +160,7 @@ h3,
     width: 100%;
     background: var(--surface-2);
     border: 1px solid var(--border);
-    border-radius: 0.6rem;
+    border-radius: 6px;
     padding: 0.55rem 0.75rem;
     color: var(--foreground);
     font-size: 0.875rem;
@@ -169,7 +169,8 @@ h3,
   }
   .input:focus {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px oklch(80% 0.15 70 / 0.22);
+    outline: 2px solid var(--accent);
+    outline-offset: 0;
   }
   .label {
     font-size: 0.75rem;
@@ -184,7 +185,7 @@ h3,
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 0.4rem;
+  border-radius: 4px;
 }
 
 .text-positive {

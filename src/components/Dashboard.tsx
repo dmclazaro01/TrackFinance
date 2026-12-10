@@ -26,7 +26,7 @@ function ChartSkeleton({ single = false }: { single?: boolean }) {
   const card = (
     <div className="card p-6">
       <div className="h-4 w-40 rounded bg-[var(--surface-2)] mb-4" />
-      <div className="h-64 rounded-lg bg-[var(--surface-2)] animate-pulse" />
+      <div className="h-64 rounded-md bg-[var(--surface-2)] animate-pulse" />
     </div>
   );
   return single ? card : <div className="grid gap-6 lg:grid-cols-2">{card}{card}</div>;
@@ -302,7 +302,7 @@ export default function Dashboard({
           </div>
           {stalePrices && stalePrices.length > 0 && (
             <div
-              className="mb-3 rounded-lg border border-[var(--negative)]/40 bg-[var(--negative)]/10 px-3 py-2 text-xs text-negative flex items-start gap-2"
+              className="mb-3 rounded-md border border-[var(--negative)]/40 bg-[var(--negative)]/10 px-3 py-2 text-xs text-negative flex items-start gap-2"
               title={`Sin cotización en vivo: ${stalePrices.join(", ")}`}
             >
               <WarningIcon size={14} className="mt-0.5 shrink-0" />
@@ -320,7 +320,7 @@ export default function Dashboard({
             {/* Mobile: stacked cards (the 7-column table scrolls awkwardly on phones). */}
             <ul className="space-y-3 sm:hidden">
               {holdings.map((h) => (
-                <li key={h.id} className="border border-[var(--border)] rounded-xl p-4">
+                <li key={h.id} className="border border-[var(--border)] rounded-lg p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="font-medium">{h.name}</div>
@@ -463,7 +463,7 @@ export default function Dashboard({
                     <div className="text-2xl font-bold mt-1">{c(value)}</div>
                     {appraised && (
                       <div className="text-xs mt-1 flex flex-wrap items-center gap-1.5">
-                        <span className="text-[var(--accent)] border border-[var(--border)] rounded-full px-2 py-0.5">
+                        <span className="text-[var(--accent)] border border-[var(--border)] rounded-md px-2 py-0.5">
                           Tasación online
                         </span>
                         <span className="text-muted">
@@ -531,7 +531,12 @@ export default function Dashboard({
           <div className="card p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-semibold">Efectivo y cuentas</h3>
-              <AddCashButton />
+              <div className="flex items-center gap-2">
+                <a href="/dashboard/bancos" className="btn btn-ghost text-sm" title="Sincronizar saldos y movimientos con tus bancos (solo lectura)">
+                  Bancos
+                </a>
+                <AddCashButton />
+              </div>
             </div>
             {cash.length === 0 ? (
               <EmptyHint text="Sin cuentas registradas." />
@@ -695,7 +700,7 @@ export default function Dashboard({
                 return (
                   <li
                     key={t.id}
-                    className="border border-[var(--border)] rounded-xl p-3 flex items-start justify-between gap-2"
+                    className="border border-[var(--border)] rounded-lg p-3 flex items-start justify-between gap-2"
                   >
                     <div className="min-w-0">
                       <div className="font-medium truncate">

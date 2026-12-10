@@ -54,7 +54,7 @@ function SymbolSearch({ onPick }: { onPick: (r: SearchResult) => void }) {
         </button>
       </div>
       {results.length > 0 && (
-        <ul className="mt-2 max-h-48 overflow-y-auto border border-[var(--border)] rounded-lg divide-y divide-[var(--border)]">
+        <ul className="mt-2 max-h-48 overflow-y-auto border border-[var(--border)] rounded-md divide-y divide-[var(--border)]">
           {results.map((r) => (
             <li key={r.symbol}>
               <button
@@ -225,7 +225,7 @@ function HoldingForm({
         </Field>
 
         {/* DCA */}
-        <div className="col-span-2 mt-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/40 p-3">
+        <div className="col-span-2 mt-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/40 p-3">
           <div className="text-sm font-semibold mb-1">Aportación mensual (DCA)</div>
           <p className="text-xs text-muted mb-3">
             Opcional. Cada mes desde la fecha indicada se compran participaciones al

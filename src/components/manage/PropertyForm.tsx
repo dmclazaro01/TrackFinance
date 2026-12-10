@@ -66,7 +66,7 @@ function PropertyForm({
       </Field>
 
       {/* Online appraisal (Catastro) */}
-      <div className="col-span-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/40 p-3">
+      <div className="col-span-2 rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/40 p-3">
         <label className="flex items-center gap-2 text-sm">
           <input
             name="autoValuation"

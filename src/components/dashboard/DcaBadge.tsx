@@ -20,7 +20,7 @@ export function DcaBadge({
   return (
     <div className={`text-xs inline-flex flex-wrap items-center gap-1.5 ${className}`}>
       <span
-        className={`border border-[var(--border)] rounded-full px-2 py-0.5 ${
+        className={`border border-[var(--border)] rounded-md px-2 py-0.5 ${
           paused ? "text-muted" : "text-[var(--accent)]"
         }`}
         title={paused ? `En pausa desde ${monthShort(pause!.from)}` : undefined}

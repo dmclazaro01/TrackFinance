@@ -181,7 +181,7 @@ function SellForm({
       </div>
 
       {preview?.ok && (
-        <div className="col-span-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/40 p-3 text-sm space-y-1">
+        <div className="col-span-2 rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/40 p-3 text-sm space-y-1">
           <div className="flex justify-between">
             <span className="text-muted">Vendes</span>
             <span className="tabular-nums">{preview.unitsOut} part. · {fc(preview.gross)}</span>

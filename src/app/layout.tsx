@@ -21,9 +21,9 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "TrackFinance — Tu patrimonio en tiempo real",
+  title: "TrackFinance — Seguimiento de patrimonio neto",
   description:
-    "Controla tu patrimonio completo: salario, inmuebles, hipotecas, fondos por ISIN, acciones y efectivo. Todo en tiempo real.",
+    "Suma inmuebles, fondos por ISIN, acciones y efectivo; resta hipotecas y deudas. Cotizaciones de Yahoo Finance y conversión de divisas.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

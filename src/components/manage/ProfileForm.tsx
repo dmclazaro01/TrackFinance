@@ -118,7 +118,7 @@ function SalarySplitEditor({
   }
 
   return (
-    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/40 p-3">
+    <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/40 p-3">
       <div className="text-sm font-semibold mb-1">Reparto de la nómina</div>
       <p className="text-xs text-muted mb-3">
         Envía un % de la nómina a otras cuentas (p. ej. una remunerada). El resto se

@@ -164,7 +164,7 @@ export function PortfolioHistoryChart({
             role="tab"
             aria-selected={mode === m}
             onClick={() => setMode(m)}
-            className={`text-sm font-medium px-3 py-1.5 rounded-lg transition-colors ${
+            className={`text-sm font-medium px-3 py-1.5 rounded-md transition-colors ${
               mode === m ? "bg-[var(--surface-2)] text-[var(--foreground)]" : "text-muted hover:text-[var(--foreground)]"
             }`}
           >
@@ -197,7 +197,7 @@ export function PortfolioHistoryChart({
               <button
                 key={r}
                 onClick={() => setRange(r)}
-                className="text-xs font-semibold rounded-lg px-3 py-1.5 transition-colors"
+                className="text-xs font-semibold rounded-md px-3 py-1.5 transition-colors"
                 style={pill(range === r)}
               >
                 {r}
@@ -215,7 +215,7 @@ export function PortfolioHistoryChart({
                 <button
                   key={k}
                   onClick={() => setMetric(k)}
-                  className="text-xs font-semibold rounded-lg px-3 py-1.5 transition-colors"
+                  className="text-xs font-semibold rounded-md px-3 py-1.5 transition-colors"
                   style={pill(metric === k)}
                 >
                   {label}

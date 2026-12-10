@@ -53,7 +53,7 @@ function SymbolSearch({ onPick }: { onPick: (r: SearchResult) => void }) {
         </button>
       </div>
       {results.length > 0 && (
-        <ul className="mt-2 max-h-48 overflow-y-auto border border-[var(--border)] rounded-lg divide-y divide-[var(--border)]">
+        <ul className="mt-2 max-h-48 overflow-y-auto border border-[var(--border)] rounded-md divide-y divide-[var(--border)]">
           {results.map((r) => (
             <li key={r.symbol}>
               <button
@@ -234,7 +234,7 @@ function TransferForm({
       </div>
 
       {isNew && (
-        <div className="col-span-2 space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/40 p-3">
+        <div className="col-span-2 space-y-3 rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/40 p-3">
           <SymbolSearch
             onPick={(r) => {
               setPicked(r);

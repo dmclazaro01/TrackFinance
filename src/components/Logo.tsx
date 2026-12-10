@@ -3,7 +3,7 @@
 export function Logo({ className = "w-8 h-8" }: { className?: string }) {
   return (
     <span
-      className={`inline-grid place-items-center rounded-lg bg-[var(--accent)] ${className}`}
+      className={`inline-grid place-items-center rounded-md bg-[var(--accent)] ${className}`}
       aria-hidden="true"
     >
       <svg

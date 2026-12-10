@@ -27,7 +27,7 @@ export function ImportTransactions() {
         name="file"
         accept=".xlsx"
         required
-        className="text-sm text-muted file:mr-3 file:rounded-lg file:border file:border-[var(--border)] file:bg-[var(--surface-2)] file:px-3 file:py-1.5 file:text-[var(--foreground)] file:text-sm"
+        className="text-sm text-muted file:mr-3 file:rounded-md file:border file:border-[var(--border)] file:bg-[var(--surface-2)] file:px-3 file:py-1.5 file:text-[var(--foreground)] file:text-sm"
       />
       <ImportButton />
       {state && (

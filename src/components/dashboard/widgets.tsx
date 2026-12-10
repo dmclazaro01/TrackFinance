@@ -100,7 +100,7 @@ export function Row({
 
 export function EmptyHint({ text }: { text: string }) {
   return (
-    <div className="text-sm text-muted text-center py-8 border border-dashed border-[var(--border)] rounded-xl">
+    <div className="text-sm text-muted text-center py-8 border border-dashed border-[var(--border)] rounded-lg">
       {text}
     </div>
   );
