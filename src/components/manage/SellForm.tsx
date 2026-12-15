@@ -66,7 +66,7 @@ function SellForm({
     });
   }, [from, mode, amount, price, commission]);
 
-  const { submit, error } = useFormAction(sellHolding, onDone);
+  const { submit, error } = useFormAction(sellHolding, onDone, "Venta registrada");
   const today = localDateKey(new Date());
   const cur = from?.currency ?? "EUR";
   const fc = (v: number) => fmtCurrency(v, cur);

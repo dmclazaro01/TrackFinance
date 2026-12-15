@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import { Geist, Geist_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
+import { ToastHost } from "@/components/toast";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* No-flash theme init: beforeInteractive se inyecta en <head> sin warning de React. */}
         <Script src="/theme-init.js" strategy="beforeInteractive" />
         {children}
+        <ToastHost />
       </body>
     </html>
   );

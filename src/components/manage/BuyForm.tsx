@@ -57,7 +57,7 @@ export function BuyForm({
     });
   }, [holding, mode, amount, price]);
 
-  const { submit, error } = useFormAction(buyHolding, onDone);
+  const { submit, error } = useFormAction(buyHolding, onDone, "Aportación registrada");
   const cur = holding?.currency ?? "EUR";
   const fc = (v: number) => fmtCurrency(v, cur);
   const today = localDateKey(new Date());

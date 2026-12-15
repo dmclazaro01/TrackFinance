@@ -46,7 +46,16 @@ export function DeleteButton({ id, kind, name }: { id: string; kind: string; nam
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
           setConfirming(false);
-          formRef.current?.requestSubmit();
+          // La fila se desvanece antes de borrarse; si el borrado falla, vuelve a verse.
+          const row = formRef.current?.closest("tr, li");
+          const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          if (row && !reduce) {
+            row.classList.add("tf-row-out");
+            setTimeout(() => row.classList.remove("tf-row-out"), 4000);
+            setTimeout(() => formRef.current?.requestSubmit(), 200);
+          } else {
+            formRef.current?.requestSubmit();
+          }
         }}
       />
     </>

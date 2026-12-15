@@ -126,7 +126,7 @@ function TransferForm({
     setPriceTo(seedPrice(h));
   }
 
-  const { submit, error } = useFormAction(transferHolding, onDone);
+  const { submit, error } = useFormAction(transferHolding, onDone, "Traspaso registrado");
   const destOptions = holdings.filter((h) => h.id !== fromId);
   const today = localDateKey(new Date());
 

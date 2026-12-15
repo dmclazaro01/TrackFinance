@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useFormStatus } from "react-dom";
 import { CloseIcon } from "@/components/icons";
+import { notify } from "@/components/toast";
 
 type ActionResult = { error: string } | undefined | void;
 
@@ -18,6 +19,7 @@ type ActionResult = { error: string } | undefined | void;
 export function useFormAction(
   action: (fd: FormData) => Promise<ActionResult>,
   onDone: () => void,
+  message = "Guardado",
 ) {
   const [error, setError] = useState<string | null>(null);
   const submit = useCallback(
@@ -29,12 +31,13 @@ export function useFormAction(
           setError(res.error);
           return;
         }
+        notify(message);
         onDone();
       } catch {
         setError("No se pudo guardar. Inténtalo de nuevo.");
       }
     },
-    [action, onDone],
+    [action, onDone, message],
   );
   return { submit, error };
 }
@@ -118,7 +121,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-black/60 backdrop-blur-sm p-4"
+      className="tf-overlay fixed inset-0 z-50 grid place-items-center bg-black/60 backdrop-blur-sm p-4"
       onClick={onClose}
     >
       <div
@@ -127,7 +130,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="card w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto"
+        className="tf-panel card w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-5">
