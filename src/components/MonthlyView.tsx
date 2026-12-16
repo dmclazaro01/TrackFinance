@@ -123,13 +123,24 @@ export function MonthlyView({
     return Math.ceil(padded / mag) * mag;
   }, [chartData]);
 
-  const monthTxs = useMemo(
-    () =>
-      transactions
-        .filter((t) => monthKey(t.date) === selected)
-        .sort((a, b) => (a.date < b.date ? 1 : -1)),
-    [transactions, selected],
-  );
+  // Orden de la lista del mes: por fecha (lo habitual) o por importe.
+  const [sort, setSort] = useState<{ by: "date" | "amount"; dir: "asc" | "desc" }>({ by: "date", dir: "desc" });
+  function toggleSort(by: "date" | "amount") {
+    setSort((s) => (s.by === by ? { by, dir: s.dir === "desc" ? "asc" : "desc" } : { by, dir: "desc" }));
+  }
+
+  const monthTxs = useMemo(() => {
+    const sign = sort.dir === "desc" ? 1 : -1;
+    const byDateDesc = (a: (typeof transactions)[number], b: (typeof transactions)[number]) =>
+      a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
+    return transactions
+      .filter((t) => monthKey(t.date) === selected)
+      .sort((a, b) =>
+        sort.by === "date"
+          ? sign * byDateDesc(a, b)
+          : sign * (b.amount - a.amount) || byDateDesc(a, b), // a igual importe, lo más reciente primero
+      );
+  }, [transactions, selected, sort]);
 
   const byKind = useMemo(() => {
     const m: Record<string, number> = {};
@@ -336,9 +347,13 @@ export function MonthlyView({
           <table className="w-full text-sm">
             <thead>
               <tr className="text-muted text-left border-b border-[var(--border)]">
-                <th className="py-2 px-3 font-medium">Fecha</th>
+                <th className="py-2 px-3 font-medium" aria-sort={sort.by === "date" ? (sort.dir === "desc" ? "descending" : "ascending") : "none"}>
+                  <SortButton label="Fecha" active={sort.by === "date"} dir={sort.dir} onClick={() => toggleSort("date")} />
+                </th>
                 <th className="py-2 px-3 font-medium">Concepto</th>
-                <th className="py-2 px-3 font-medium text-right">Importe</th>
+                <th className="py-2 px-3 font-medium text-right" aria-sort={sort.by === "amount" ? (sort.dir === "desc" ? "descending" : "ascending") : "none"}>
+                  <SortButton label="Importe" active={sort.by === "amount"} dir={sort.dir} onClick={() => toggleSort("amount")} />
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -369,5 +384,21 @@ export function MonthlyView({
         </div>
       </div>
     </div>
+  );
+}
+
+function SortButton({ label, active, dir, onClick }: { label: string; active: boolean; dir: "asc" | "desc"; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`inline-flex items-center gap-1 rounded-sm py-1 -my-1 font-medium hover:text-[var(--foreground)] ${active ? "text-[var(--foreground)]" : ""}`}
+      title={`Ordenar por ${label.toLowerCase()}`}
+    >
+      {label}
+      <span aria-hidden="true" className={active ? "" : "opacity-40"}>
+        {active ? (dir === "desc" ? "↓" : "↑") : "↕"}
+      </span>
+    </button>
   );
 }
