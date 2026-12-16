@@ -86,10 +86,16 @@ test("mentionsOwner tolera tildes, mayúsculas y caracteres perdidos", () => {
   assert.equal(mentionsOwner("Daniel Lázaro", "Daniel"), false); // un solo nombre: no basta
 });
 
-test("los traspasos propios de final/inicio de mes se ignoran; los de mitad de mes no", () => {
+test("los traspasos propios se ignoran en cualquier fecha del mes", () => {
   assert.equal(ignoreReason(mk({ description: "TRANSFERENCIA DE DANIEL LAZARO RUBIO" }), ctx), "traspaso");
   assert.equal(ignoreReason(mk({ type: "EXPENSE", date: new Date("2026-12-02T12:00:00Z"), description: "A FAVOR DE Daniel Lázaro" }), ctx), "traspaso");
-  assert.equal(ignoreReason(mk({ date: new Date("2026-11-14T12:00:00Z"), description: "DE Daniel Lázaro" }), ctx), null);
+  assert.equal(ignoreReason(mk({ date: new Date("2026-11-14T12:00:00Z"), description: "DE Daniel Lázaro" }), ctx), "traspaso");
+  assert.equal(
+    ignoreReason(mk({ type: "EXPENSE", amount: 1200, date: new Date("2026-12-09T12:00:00Z"), description: "DANIEL LAZARO RUBIO — TRANSFERENCIA A DANIEL LAZARO RUBIO" }), ctx),
+    "traspaso",
+  );
+  // Un Bizum de otra persona a mitad de mes sigue importándose.
+  assert.equal(ignoreReason(mk({ date: new Date("2026-12-14T12:00:00Z"), description: "BIZUM DE Sergio Trigo Calleja" }), ctx), null);
 });
 
 test("la nómina se ignora por texto, o por importe solo en la cuenta de la nómina", () => {

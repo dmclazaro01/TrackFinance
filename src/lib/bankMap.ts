@@ -106,9 +106,9 @@ export function mapBankTransaction(
 
 // ── Movimientos que la app ya gestiona sola (se ignoran al leer del banco) ──
 //
-// La nómina y los traspasos entre tus propias cuentas de final/inicio de mes los
-// crea la app automáticamente (reparto de la nómina). Si además entraran desde el
-// banco, saldrían duplicados en ingresos y gastos. El saldo no se ve afectado:
+// La nómina (final/inicio de mes) la crea la app automáticamente con el reparto de
+// la nómina, y los traspasos entre tus propias cuentas no son ni ingreso ni gasto.
+// Si entraran desde el banco, saldrían duplicados. El saldo no se ve afectado:
 // siempre sale del banco.
 
 /** Final y comienzo de mes: del día 25 al 5. */
@@ -194,8 +194,11 @@ export function ignoreReason(m: MappedTx, ctx: IgnoreContext): "traspaso" | "nom
       if (ctx.fixedKeywords.some((k) => words.has(k))) return "fijo";
     }
   }
-  if (!inMonthBoundary(m.date)) return null;
+  // Traspaso entre tus cuentas: en cualquier fecha. Cuenta dos veces (gasto en una
+  // cuenta e ingreso en la otra) y no cambia lo que tienes; el saldo sale del banco.
   if (mentionsOwner(m.description, ctx.ownName)) return "traspaso";
+  // La nómina solo se reconoce en la ventana de final/inicio de mes.
+  if (!inMonthBoundary(m.date)) return null;
   if (m.type === "INCOME") {
     if (m.description && /n[oó]mina|salario|payroll/i.test(m.description)) return "nomina";
     if (ctx.isSalaryAccount && ctx.netMonthly > 0 && Math.abs(m.amount - ctx.netMonthly) / ctx.netMonthly <= 0.12) return "nomina";
